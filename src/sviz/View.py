@@ -35,6 +35,8 @@ class View:
                   what does not depend on the other
     fps           instants per second when they are played; by default all of them in six seconds
     compact       the arrays of the scenes take less room: deflated, and real numbers on two bytes between their extremes
+    layout        where the windows are at the start, as rows of titles: `[ [ "Balls", "Object" ], "Loss" ]`; those that are not named come below. One then
+                  moves them by their titles, and the browser keeps what was done. `False`: a plain grid, nothing moves
     lang          the language of the few words of the page: "en" or "fr"
     embedded      the page is written by someone else: no index.html here. `Window.place()` says where a window goes, and `head()` what
                   that page needs.
@@ -43,7 +45,7 @@ class View:
     PROFILES = PROFILES
 
     def __init__( self, path, title: str | None = None, *, profile = (), modules_from = None, instant = "", fps = None, compact = False,
-                  lang = "en", embedded = False ):
+                  lang = "en", embedded = False, layout = None ):
         self.path      = Path( path )
         self.title     = self.path.stem if title is None else title
         self.profile   = _profile( profile )
@@ -58,13 +60,16 @@ class View:
         self.journal   = None
         self.nb_ids    = 0
 
+        if not embedded and layout is not False:          # the windows can be moved; `False`: they stay in a grid
+            self.profile = { **self.profile, "desk": { **self.profile.get( "desk", {} ), **( { "layout": [ [ row ] if isinstance( row, str ) else [ str( t ) for t in row ] for row in layout ] } if layout else {} ) } }
+
         unknown = [ m for m in self.profile if m not in self.modules ]
         if unknown:
             raise ValueError( f"unknown modules in the profile: { unknown } ( known: { sorted( self.modules ) } )" )
 
         self.path.mkdir( parents = True, exist_ok = True )
         self._remove_old_modules()
-        for name in ( "core", *self.profile ):
+        for name in ( "core", "export", *self.profile ):
             self._need( name )
         if not embedded:
             self.journal = self._new_journal()

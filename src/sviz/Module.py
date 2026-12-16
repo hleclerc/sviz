@@ -57,5 +57,7 @@ WEB     = Path( __file__ ).resolve().parent / "web"
 modules = Modules()
 modules.add( "core" , WEB / "modules/core.js" )
 modules.add( "math" , WEB / "modules/math.js" )
+modules.add( "desk" , WEB / "modules/desk.js" )
+modules.add( "export", WEB / "modules/export.js" )
 modules.add( "chart", WEB / "modules/chart.js", kinds = [ "chart" ] )
 modules.add( "scene", WEB / "modules/scene"   , kinds = [ "scene" ] )

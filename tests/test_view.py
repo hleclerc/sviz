@@ -110,13 +110,13 @@ def test_written_again_leaves_the_rest_alone( tmp_path ):
 def test_modules_copied_when_needed( tmp_path ):
     names = lambda v: sorted( f.name.split( "-" )[ 0 ] for f in ( v.path / "modules" ).iterdir() )
     with sviz.View( tmp_path / "a.view" ) as view:
-        assert names( view ) == [ "core" ]
+        assert names( view ) == [ "core", "desk", "export" ]
         view.chart( "Gap" )
-        assert names( view ) == [ "chart", "core" ]
+        assert names( view ) == [ "chart", "core", "desk", "export" ]
         view.chart( r"of \( \rho \)" )
-        assert names( view ) == [ "chart", "core", "math" ]
+        assert names( view ) == [ "chart", "core", "desk", "export", "math" ]
     with sviz.View( tmp_path / "b.view", profile = "report" ) as view:
-        assert names( view ) == [ "chart", "core", "math" ]
+        assert names( view ) == [ "chart", "core", "desk", "export", "math" ]
     with sviz.View( tmp_path / "c.view", modules_from = [ "../shared/" ] ) as view:
         view.chart()
         assert not ( view.path / "modules" ).exists()

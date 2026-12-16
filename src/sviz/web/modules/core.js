@@ -2,21 +2,31 @@
 //
 //   1. Column       a growing array of doubles
 //   2. Clock, bar   the instants of one or several windows, and what moves them
-//   3. Item, Frame  what the journal said of an item, of a window
-//   4. View         the page
-//   5. follow       the journal, as it gets longer
+//   3. Kit, Panel   a small window over a window, where everything that can be set is
+//   4. Item, Frame  what the journal said of an item, of a window
+//   5. View         the page
+//   6. follow       the journal, as it gets longer
 //
 // A module of windows exports `open( w )`, with
 //   w.body, w.tools      the elements it fills: the window, the right of its title
+//   w.panel              `w.panel.section( name, kit => … )`: what is set for this window
+//   w.nav                `w.nav.on()`: the wheel, the pinch and the fingers are for the window; else they are for the page, and `w.nav.pulse()` says it
 //   w.options, w.settings, w.clock, w.view
 // and gives back { item( i ), draw( instant ) }. `item` is called once per item, before its data or with what it already has; `draw` after
 // anything that changed, at most once per frame. An item gives its data by `i.state( instant )`: { set, added }, or null when nothing is
-// seen then. An instant is a list, one number per axis of the view.
+// seen then. An instant is a list, one number per axis of the view. What it may give back too:
+//   picture( { scale, light, film } )   a canvas, or the promise of one: images and films can then be saved
+//   svg( { light } ), csv()             the same as texts
+//   settled()                           false while something that is seen is on its way
+//   twin()                              the options of another window that would show the same as this one now
+//   close()                             the window goes away
 
 const WORDS = {
   en: { running: "running", quiet: "no news for", gone: "the server does not answer", again: "This page was written again.", reload: "Load it", play: "play", large: "the whole page",
+    panel: "settings of this window", window: "window", back: "back to its size ( Esc )", exports: "save", size: "size", light: "light background", along: "film along", busy: "a moment…", close: "close",
     navOn: "the wheel, the pinch and the fingers move the scenes; a click gives them back to the page", navOff: "the wheel, the pinch and the fingers are for the page; a click gives them to the scenes" },
   fr: { running: "en cours", quiet: "sans nouvelles depuis", gone: "le serveur ne répond plus", again: "Cette page a été réécrite.", reload: "La recharger", play: "dérouler", large: "toute la page",
+    panel: "réglages de cette fenêtre", window: "fenêtre", back: "reprendre sa taille ( Échap )", exports: "enregistrer", size: "taille", light: "fond clair", along: "film selon", busy: "un instant…", close: "fermer",
     navOn: "la molette, le pincement et les doigts bougent les scènes ; un clic les rend à la page", navOff: "la molette, le pincement et les doigts sont pour la page ; un clic les donne aux scènes" },
 };
 
@@ -28,11 +38,23 @@ const CSS = `
 @media (min-width:914px) and (max-width:1362px){.sviz-grid>:last-child:nth-child(2n+3){grid-column:1/-1}}
 .sviz-window{box-sizing:border-box;min-width:0;display:flex;flex-direction:column;border:1px solid var(--sviz-line);border-radius:8px;background:var(--sviz-bg);color:var(--sviz-fg);
   font:13px/1.4 -apple-system,system-ui,sans-serif;position:relative}
-.sviz-window.large{position:fixed;inset:8px;z-index:8;height:auto} .sviz-large{margin-left:auto!important}
+.sviz-window.large{position:fixed!important;inset:8px!important;z-index:60!important;width:auto!important;height:auto!important}
 .sviz-place{margin:1em 0}
-.sviz-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:6px 10px 2px}
-.sviz-title{font-weight:600;color:var(--sviz-strong)} .sviz-title:empty{display:none}
+.sviz-head{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;padding:6px 8px 2px;min-height:24px;box-sizing:border-box;z-index:4}
+.sviz-window.over .sviz-head{position:absolute;left:0;top:0;max-width:100%;pointer-events:none} .sviz-window.over .sviz-head>*{pointer-events:auto}
+.sviz-title{font-weight:600;color:var(--sviz-strong);padding:1px 7px;border-radius:5px;background:color-mix(in srgb,var(--sviz-bg) 70%,transparent)} .sviz-title:empty{display:none}
+.sviz-window .sviz-icon{padding:2px 5px;line-height:0;opacity:0;transition:opacity .12s;background:color-mix(in srgb,var(--sviz-bg) 70%,transparent)} .sviz-icon svg{width:14px;height:14px}
+.sviz-window:hover .sviz-icon,.sviz-icon:focus-visible,.sviz-window .sviz-icon.pulse,.sviz-window.open .sviz-icon,.sviz-window.large .sviz-icon{opacity:1} @media (hover:none){.sviz-window .sviz-icon{opacity:1}} .sviz-window:not(.large) .sviz-small{display:none}
 .sviz-tools{display:contents} .sviz-news{color:var(--sviz-dim);font-size:12px} .sviz-news:empty{display:none}
+.sviz-panel{position:absolute;left:8px;top:34px;z-index:30;display:flex;flex-direction:column;width:264px;max-width:calc(100% - 16px);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--sviz-line) transparent;box-sizing:border-box;padding:0 12px 10px;
+  background:color-mix(in srgb,var(--sviz-panel) 94%,transparent);border:1px solid #3a3a3a;border-radius:8px;box-shadow:0 6px 22px #000a;color:var(--sviz-fg);font:12px/1.4 -apple-system,system-ui,sans-serif}
+.sviz-grip{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;margin:0 -12px;padding:5px 8px 5px 12px;cursor:grab;touch-action:none;background:var(--sviz-panel);color:var(--sviz-dim);user-select:none;-webkit-user-select:none} .sviz-window .sviz-grip button{border:0;padding:0 4px}
+.sviz-panel details{display:block;margin:0;padding:0;border:0;background:none} .sviz-panel summary{cursor:pointer;color:var(--sviz-strong);font-weight:600;padding:5px 0 3px;margin:0} .sviz-fields{display:flex;flex-direction:column;gap:6px;padding:2px 0 6px}
+.sviz-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0;color:var(--sviz-fg);font-size:12px;font-weight:400} .sviz-row>span:first-child:empty{display:none}
+.sviz-panel input[type=range]{width:120px;accent-color:var(--sviz-accent);margin:0} .sviz-panel input[type=checkbox]{accent-color:var(--sviz-accent);margin:0}
+.sviz-panel input[type=number]{width:72px} .sviz-panel input[type=number],.sviz-panel select{font:12px -apple-system,system-ui,sans-serif;color:var(--sviz-fg);background:var(--sviz-bg);border:1px solid var(--sviz-line);border-radius:5px;padding:1px 4px;margin:0;max-width:12em}
+.sviz-panel p{margin:2px 0 0;color:var(--sviz-dim)} .sviz-buttons{display:flex;flex-wrap:wrap;gap:5px}
+.sviz-group{display:inline-flex} .sviz-window .sviz-group button{border-radius:0;margin-left:-1px} .sviz-window .sviz-group button:first-child{border-radius:5px 0 0 5px} .sviz-window .sviz-group button:last-child{border-radius:0 5px 5px 0} .sviz-window .sviz-group button[aria-pressed=true]{position:relative;z-index:1}
 .sviz-news.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:var(--sviz-accent)}
 .sviz-body{flex:1;min-height:0;position:relative}
 .sviz-bar{display:flex;align-items:center;gap:10px;padding:4px 10px;color:var(--sviz-fg);font:13px -apple-system,system-ui,sans-serif} .sviz-bar input{flex:1;min-width:0;accent-color:var(--sviz-accent)}
@@ -40,7 +62,7 @@ const CSS = `
 .sviz-window button,.sviz-bar button,.sviz-again button{font:12px -apple-system,system-ui,sans-serif;color:var(--sviz-dim);background:none;border:1px solid var(--sviz-line);border-radius:5px;padding:1px 8px;margin:0;cursor:pointer}
 .sviz-window button:hover,.sviz-bar button:hover,.sviz-again button:hover{color:var(--sviz-fg);border-color:var(--sviz-dim)}
 .sviz-window button[aria-pressed=true]{color:var(--sviz-strong);border-color:var(--sviz-accent)}
-.sviz-window .sviz-nav{padding:1px 4px;line-height:0} .sviz-nav svg{width:14px;height:14px} .sviz-window .sviz-nav.pulse{color:var(--sviz-strong);border-color:var(--sviz-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--sviz-accent) 45%,transparent)}
+.sviz-window .sviz-nav.pulse{color:var(--sviz-strong);border-color:var(--sviz-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--sviz-accent) 45%,transparent)}
 .sviz-said{margin:0;padding:1em;white-space:pre-wrap;color:var(--sviz-bad);background:none}
 .sviz-again{position:fixed;right:16px;bottom:16px;z-index:9;display:flex;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--sviz-accent);border-radius:8px;background:var(--sviz-panel);color:var(--sviz-fg);font:13px -apple-system,system-ui,sans-serif}
 `;
@@ -52,6 +74,19 @@ export const element = (tag, name, parent, text) => {
   if (parent) parent.append(e);
   return e;
 };
+
+// what is dragged by `e`: `move( dx, dy, what `start` gave, the event )`, then `end`; `click` when it did not move. The buttons in it stay buttons
+export function drag(e, { start, move, end, click }) {
+  e.style.touchAction = "none";
+  e.addEventListener("pointerdown", d => {
+    if (d.button || d.target !== e && d.target.closest("button,select,input,a")) return;
+    const from = start ? start(d) : null; if (from === false) return; d.preventDefault(); d.stopPropagation(); let far = false;
+    const go = m => { if (m.pointerId !== d.pointerId) return; far ||= Math.hypot(m.clientX - d.clientX, m.clientY - d.clientY) > 4; if (far && move) move(m.clientX - d.clientX, m.clientY - d.clientY, from, m); };
+    const stop = m => { if (m.pointerId !== d.pointerId) return; for (const k of ["pointermove", "pointerup", "pointercancel"]) removeEventListener(k, k === "pointermove" ? go : stop); if (far) { if (end) end(m, from); } else if (click && m.type === "pointerup") click(m); };
+    addEventListener("pointermove", go); addEventListener("pointerup", stop); addEventListener("pointercancel", stop);
+  });
+}
+
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const short = v => String(+v.toPrecision(6));
 const TYPES = { f8: Float64Array, f4: Float32Array, f2: Uint16Array, i4: Int32Array, u2: Uint16Array, u1: Uint8Array }, KEPT = 400e6;      // ( bytes of arrays kept in memory )
@@ -157,7 +192,58 @@ function bar(clock, view, parent) {          // one row per axis
   clock.changed = show; clock.toggle = (k = clock.axes.length - 1) => toggle(k);
 }
 
-// ── 3. Item, Frame ───────────────────────────────────────────────────────────
+// ── 3. Kit, Panel ────────────────────────────────────────────────────────────
+
+class Kit {                                  // the rows of a panel; what is chosen rebuilds it, what slides does not
+  constructor(parent, again) { this.box = element("div", "sviz-fields", parent); this.again = again; }
+  row(name) { const r = element("label", "sviz-row", this.box); element("span", "", r, name); return r; }
+  check(name, on, change) { const i = element("input", "", this.row(name)); i.type = "checkbox"; i.checked = on; i.onchange = () => { change(i.checked); this.again(); }; return i; }
+  range(name, lo, hi, value, change) { const i = element("input", "", this.row(name)); Object.assign(i, { type: "range", min: lo, max: hi, step: "any" }); i.value = value; i.oninput = () => change(+i.value); return i; }
+  number(parent, value, change) { const i = element("input", "", parent); Object.assign(i, { type: "number", step: "any", value: +value.toPrecision(4) }); i.onchange = () => { if (i.value !== "") change(+i.value); }; return i; }
+  select(name, choices, value, change, parent = this.row(name)) { const e = element("select", "", parent); for (const [v, text] of choices) element("option", "", e, text).value = v; e.value = value; e.setAttribute("aria-label", name); e.onchange = () => { change(e.value); this.again(); }; return e; }
+  choice(choices, value, change) { const g = element("div", "sviz-group", this.box); for (const [v, text] of choices) { const b = this.button(text, () => { change(v); this.again(); }, g); b.setAttribute("aria-pressed", v === value); b.dataset.value = v; } return g; }
+  button(text, click, parent = this.box, pressed) { const b = element("button", "", parent, text); b.type = "button"; b.onclick = click; if (pressed !== undefined) b.setAttribute("aria-pressed", pressed); return b; }
+  buttons() { return element("div", "sviz-buttons", this.box); }
+  text(t) { return element("p", "", this.box, t); }
+}
+
+class Panel {                                // over a window, moved by its top
+  constructor(frame, title) { Object.assign(this, { frame, title, box: null, sections: [], closed: new Set() }); }
+  section(name, fill, open = true) { this.sections.push({ name, fill }); if (!open) this.closed.add(name); this.fill(); }
+  get open() { return !!this.box; }
+  toggle(on = !this.box, x, y) {
+    const main = this === this.frame.panel;
+    if (!on) { if (this.box) this.box.remove(); this.box = null; if (main) this.frame.box.classList.remove("open"); return; }
+    if (this.box) return;
+    this.box = element("div", "sviz-panel", this.frame.box); this.box.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); this.toggle(false); } });
+    const grip = element("div", "sviz-grip", this.box), { view } = this.frame; view.write(element("span", "", grip), this.title); this.content = element("div", "", this.box);
+    const close = element("button", "", grip, "✕"); close.type = "button"; close.title = view.words.close; close.setAttribute("aria-label", close.title); close.onclick = () => this.toggle(false);
+    drag(grip, { start: () => [this.box.offsetLeft, this.box.offsetTop], move: (dx, dy, [a, b]) => Object.assign(this.box.style, { left: a + dx + "px", top: b + dy + "px" }) });
+    if (main) this.frame.box.classList.add("open");
+    this.fill(); this.place(x, y);
+  }
+  place(x = 8, y = 34) {                     // it may go past a low window, not past the page one sees
+    const r = this.frame.box.getBoundingClientRect(), high = Math.max(r.height - y - 8, 340), top = Math.min(y, Math.max(8 - r.top, innerHeight - 8 - r.top - Math.min(high, this.box.scrollHeight + 2)));
+    Object.assign(this.box.style, { maxHeight: Math.min(high, innerHeight - 16) + "px", top: top + "px", left: Math.max(4, Math.min(x, r.width - this.box.offsetWidth - 4)) + "px" });
+  }
+  fill() {
+    if (!this.box) return; const top = this.box.scrollTop; this.content.textContent = "";
+    for (const s of this.sections) {
+      let parent = this.content;
+      if (s.name) { parent = element("details", "", this.content); element("summary", "", parent, s.name); parent.open = !this.closed.has(s.name); parent.ontoggle = () => { parent.open ? this.closed.delete(s.name) : this.closed.add(s.name); }; }
+      const kit = new Kit(parent, () => this.fill()); s.fill(kit); if (!kit.box.childElementCount) (s.name ? parent : kit.box).remove();
+    }
+    this.box.scrollTop = top;
+  }
+}
+
+// ── 4. Item, Frame ───────────────────────────────────────────────────────────
+
+const ICONS = Object.fromEntries(Object.entries({
+  set: "M3 5h8M15 5h2M3 10h2M9 10h8M3 15h7M14 15h3M13 3.2v3.6M7 8.2v3.6M12 13.2v3.6",
+  move: "M10 2v16M2 10h16M7.5 4.5 10 2l2.5 2.5M7.5 15.5 10 18l2.5-2.5M4.5 7.5 2 10l2.5 2.5M15.5 7.5 18 10l-2.5 2.5",
+  small: "M17 3l-6 6M11 4v5h5M3 17l6-6M9 16v-5H4",
+}).map(([k, d]) => [k, `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`]));
 
 class Item {                                 // a state is seen from its instant on, until the next: the last one that is not after `now`, on any axis
   constructor(line) { const { id, item, of, name, ...options } = line; Object.assign(this, { id, kind: item, name, options, states: [], frames: [] }); }
@@ -186,47 +272,79 @@ class Frame {                                // a window: its title, its tools, 
     const place = view.pin.embedded ? document.querySelector(`.sviz-place[data-window="${id}"]`) : view.grid;
     if (!place) { console.warn(`sviz: no place in the page for the window ${id} ( ${title} )`); return; }
     this.box = element("section", "sviz-window", place);
-    const head = element("div", "sviz-head", this.box);
-    view.write(element("span", "sviz-title", head), title);
+    const { words } = view, head = element("div", "sviz-head", this.box), icon = (name, svg, title, click) => { const b = element("button", "sviz-icon " + name, head); b.type = "button"; b.innerHTML = svg; b.title = title; b.setAttribute("aria-label", title); b.onclick = click; return b; };
+    this.head = head; this.title = view.write(element("span", "sviz-title", head), title); this.name = title || "";
+    icon("sviz-set", ICONS.set, words.panel, () => { this.panel.toggle(); if (this.panel.open) view.load("export").catch(() => { }); });
+    this.nav = view.navigation(icon("sviz-nav", ICONS.move, "", () => view.navigate(!view.navigates)), this);
+    icon("sviz-small", ICONS.small, words.back, () => this.enlarge(false));
     this.news = element("span", "sviz-news", head); this.tools = element("div", "sviz-tools", head); this.body = element("div", "sviz-body", this.box);
-    if (kind !== "chart" || !view.pin.embedded) {
-      const large = element("button", "sviz-large", head, "⤢"); large.title = view.words.large; large.type = "button";
-      large.onclick = () => { large.setAttribute("aria-pressed", this.box.classList.toggle("large")); view.redraw(); };
-    }
+    this.panel = new Panel(this, title || words.panel);
     this.settings = { ...view.pin.profile[view.pin.kinds[kind]] };
     if (view.clock) this.clock = view.clock; else bar(this.clock = new Clock(view.pin.axes), view, this.box);
-    view.load(view.pin.kinds[kind]).then(m => { this.module = m.open(this); this.items.forEach(i => this.module.item(i)); view.redraw(); })
+    view.load(view.pin.kinds[kind]).then(m => { this.module = m.open(this); this.common(); this.items.forEach(i => this.module.item(i)); view.redraw(); })
       .catch(e => { console.error(e); this.body.textContent = ""; element("pre", "sviz-said", this.body, e.message); });
   }
   show(i) { this.items.push(i); i.frames.push(this); if (this.clock) for (const s of i.states) if (s.at.length) this.clock.add(s.at); if (this.module) this.module.item(i); }
+  // ── what every window has: its size and its place, and what can be saved of it
+  common() {
+    const { view, panel } = this, { words } = view, m = this.module;
+    panel.section(words.window, kit => { const row = kit.buttons(); kit.button("⤢ " + words.large, () => { this.enlarge(); panel.fill(); }, row, this.box.classList.contains("large")); if (view.desk) view.desk.tools(this, kit, row); });
+    if (!m.picture && !m.svg && !m.csv) return;
+    const o = this.saved = { scale: 2, light: !!m.svg, axis: this.clock.axes.length - 1 }; let said = null;
+    panel.section(words.exports, kit => {
+      const row = kit.buttons(), films = this.clock.axes.map((name, k) => [k, name || "instant"]).filter(([k]) => this.clock.choices(k).length > 1);
+      const save = kind => async () => {
+        if (this.saving) return; this.saving = true; const say = t => { if (said) said.textContent = t; }; say(words.busy);
+        try { await (await view.load("export")).save(this, kind, { ...o, say }); say(""); } catch (e) { console.error(e); say(e.message); } finally { this.saving = false; }
+      };
+      if (m.picture) kit.button("PNG", save("png"), row); if (m.svg) kit.button("SVG", save("svg"), row); if (m.csv) kit.button("CSV", save("csv"), row);
+      if (m.picture && films.length) { kit.button("GIF", save("gif"), row); kit.button("WebM", save("webm"), row); if (!films.some(([k]) => k === o.axis)) o.axis = films.at(-1)[0]; }
+      if (m.picture) kit.select(words.size, [1, 2, 4].map(k => [k, "× " + k]), o.scale, v => { o.scale = +v; });
+      if (m.svg) kit.check(words.light, o.light, v => { o.light = v; });
+      if (m.picture && films.length > 1) kit.select(words.along, films, o.axis, v => { o.axis = +v; });
+      const was = said && said.textContent; said = kit.text(was || "");
+    }, false);
+  }
+  enlarge(on = !this.box.classList.contains("large")) { this.box.classList.toggle("large", on); this.view.redraw(); }
   draw() { if (this.module) try { this.module.draw(this.clock.now); } catch (e) { console.error(e); } }
 }
 
-// ── 4. View ──────────────────────────────────────────────────────────────────
+// ── 5. View ──────────────────────────────────────────────────────────────────
 
 class View {
   constructor(pin, load) {
     Object.assign(this, { pin, load, words: WORDS[pin.lang] || WORDS.en, lang: WORDS[pin.lang] ? pin.lang : "en", frames: new Map(), items: new Map(), files: new Map(), lists: new WeakMap(), bytes: 0, turn: 0, missing: 0, waiting: false });
     this.navigates = !pin.embedded && window.self === window.top; this.switches = []; document.documentElement.dataset.svizNav = this.navigates;
     element("style", "", document.head, CSS);
+    addEventListener("keydown", e => { if (e.key === "Escape") for (const f of this.frames.values()) if (f.box && f.box.classList.contains("large")) f.enlarge(false); });
     if (pin.embedded) return;                // each window has its own instants there, the whole page has the same here
     const page = element("div", "sviz-page", document.body);
     this.grid = element("div", "sviz-grid", page); bar(this.clock = new Clock(pin.axes), this, page);
   }
 
   column() { return new Column(); }
+  drag(...args) { return drag(...args); }
+  panel(frame, title) { return new Panel(frame, title); }
   element(...args) { return element(...args); }
 
   // Who has the wheel, the pinch and the fingers: the page, which scrolls, or the windows. One switch for the page, shown in each window that
   // moves with them; off at the start, unless the view is alone in its page. A window that fills the page has them anyway
-  navigation(parent) {
-    const b = element("button", "sviz-nav", parent); b.type = "button"; this.switches.push(b);
-    b.innerHTML = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v16M2 10h16M7.5 4.5 10 2l2.5 2.5M7.5 15.5 10 18l2.5-2.5M4.5 7.5 2 10l2.5 2.5M15.5 7.5 18 10l-2.5 2.5"/></svg>';
-    const show = () => { document.documentElement.dataset.svizNav = this.navigates; for (const o of this.switches) { o.setAttribute("aria-pressed", this.navigates); o.title = this.navigates ? this.words.navOn : this.words.navOff; o.setAttribute("aria-label", o.title); } };
-    b.onclick = () => { this.navigates = !this.navigates; show(); };
-    let rest = 0; show();
-    return { on: () => this.navigates || !!b.closest(".sviz-window.large"), pulse: () => { b.classList.add("pulse"); clearTimeout(rest); rest = setTimeout(() => b.classList.remove("pulse"), 700); } };
+  navigation(b, frame) {
+    let rest = 0; this.switches.push(b); this.navigate(this.navigates);
+    return { on: () => this.navigates || frame.box.classList.contains("large"), pulse: () => { b.classList.add("pulse"); clearTimeout(rest); rest = setTimeout(() => b.classList.remove("pulse"), 700); } };
   }
+  navigate(on) {
+    this.navigates = on; document.documentElement.dataset.svizNav = on;
+    for (const b of this.switches) { b.setAttribute("aria-pressed", on); b.title = on ? this.words.navOn : this.words.navOff; b.setAttribute("aria-label", b.title); }
+  }
+
+  // another window on the same items, made by the one who looks
+  twin(frame, id, options = frame.module && frame.module.twin ? frame.module.twin() : frame.options) {
+    const f = new Frame(this, { ...options, id, window: frame.kind, title: frame.name, items: undefined }); f.twin = { id, of: frame.id, options }; this.frames.set(id, f);
+    for (const i of frame.items) f.show(i);
+    return f;
+  }
+  remove(f) { if (f.module && f.module.close) f.module.close(); f.box.remove(); this.frames.delete(f.id); for (const i of f.items) i.frames = i.frames.filter(o => o !== f); }
 
   // a text of the program, with its formulas
   write(e, text) {
@@ -270,7 +388,7 @@ class View {
   }
 
   take(line) {
-    if (line.window) { const f = new Frame(this, line); this.frames.set(line.id, f); for (const i of line.items || []) f.show(this.items.get(i)); }
+    if (line.window) { const f = new Frame(this, line); this.frames.set(line.id, f); for (const i of line.items || []) f.show(this.items.get(i)); if (this.desk && f.box) this.desk.come(f); }
     else if (line.item) { const i = new Item(line); this.items.set(line.id, i); this.frames.get(line.of).show(i); }
     else if (line.to) { const i = this.items.get(line.to); i.take(line); if ("at" in line) for (const clock of new Set(i.frames.map(f => f.clock))) clock?.add([line.at].flat()); }
   }
@@ -278,7 +396,7 @@ class View {
   say(text, live) { for (const f of this.frames.values()) if (f.news && f.news.textContent !== text) { f.news.textContent = text; f.news.classList.toggle("live", !!live); } }
 }
 
-// ── 5. follow ────────────────────────────────────────────────────────────────
+// ── 6. follow ────────────────────────────────────────────────────────────────
 
 const duration = s => s < 100 ? `${Math.round(s)} s` : s < 6000 ? `${Math.round(s / 60)} min` : s < 172800 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86400)} d`;
 
@@ -339,7 +457,7 @@ async function follow(view) {
 }
 
 export async function start(pin, load) {
-  const view = new View(pin, load);
+  const view = window.svizView = new View(pin, load);
   for (const name of Object.keys(pin.profile)) load(name).then(m => m.start && m.start(view, pin.profile[name])).catch(e => console.error(e));
   if (pin.id) await follow(view);
 }

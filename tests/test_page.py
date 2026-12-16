@@ -70,10 +70,11 @@ def test_tooltip_log_table_zoom( tmp_path, browser, serve ):
     button = "[ ...document.querySelectorAll( '.sviz-window button' ) ].find( b => b.textContent === %r )"
     ticks = "[ ...document.querySelectorAll( '.sviz-plot svg text[text-anchor=end]' ) ].map( t => +t.textContent )"
     assert min( browser.js( ticks ) ) > 0
+    browser.js( "document.querySelector( '.sviz-set' ).click()" )
     browser.js( button % "log" + ".click()" )
     browser.until( f"{ ticks }.includes( 0 )" )
-    browser.drag( x + w * .5, y + h / 2, x + w * .7, y + h / 2 )
-    browser.until( f"Math.min( ...{ XS } ) > 15 && Math.max( ...{ XS } ) < 40" )
+    browser.drag( x + w * .7, y + h / 2, x + w * .9, y + h / 2 )
+    browser.until( f"Math.min( ...{ XS } ) > 33 && Math.max( ...{ XS } ) < 46" )
     browser.js( button % "whole" + ".click()" )
     browser.until( f"Math.min( ...{ XS } ) === 0" )
     browser.js( button % "table" + ".click()" )

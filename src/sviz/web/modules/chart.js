@@ -5,12 +5,14 @@
 //   3. open       the window
 
 const WORDS = {
-  en: { log: "log", table: "table", whole: "whole", out: "values ≤ 0 not shown", rows: (a, b) => `the last ${a} rows of ${b}`, at: "at" },
-  fr: { log: "log", table: "tableau", whole: "tout voir", out: "valeurs ≤ 0 non affichées", rows: (a, b) => `les ${a} dernières lignes sur ${b}`, at: "à" },
+  en: { log: "log", table: "table", whole: "whole", out: "values ≤ 0 not shown", display: "display", low: "low", high: "high",
+    help: "drag sideways: zoom · double click: the whole · with the navigation on, pinch or ctrl + wheel: zoom, wheel: move", rows: (a, b) => `the last ${a} rows of ${b}`, at: "at" },
+  fr: { log: "log", table: "tableau", whole: "tout voir", out: "valeurs ≤ 0 non affichées", display: "affichage", low: "bas", high: "haut",
+    help: "glisser de côté : zoomer · double clic : tout voir · navigation allumée, pincer ou ctrl + molette : zoomer, molette : déplacer", rows: (a, b) => `les ${a} dernières lignes sur ${b}`, at: "à" },
 };
 
 const CSS = `
-.sviz-chart{position:absolute;inset:0;display:flex;flex-direction:column} .sviz-chart.fixed{position:relative}
+.sviz-legend{margin-left:4px} .sviz-chart{position:absolute;inset:0;display:flex;flex-direction:column} .sviz-chart.fixed{position:relative}
 .sviz-legend{display:flex;flex-wrap:wrap;gap:2px 12px;flex:1;min-width:0}
 .sviz-window .sviz-legend button{border:0;padding:0;color:var(--sviz-fg);font-size:13px;display:inline-flex;align-items:center;gap:6px} .sviz-window .sviz-legend button[aria-pressed=false]{color:var(--sviz-dim);text-decoration:line-through}
 .sviz-key{width:14px;height:0;border-top:3px solid;flex:none} .sviz-key.dash{border-top-style:dashed} .sviz-key.points{width:9px;height:9px;border:0;border-radius:50%}
@@ -124,20 +126,23 @@ export function open(w) {
   const { view, clock } = w, words = WORDS[view.lang], o = { ...w.settings, ...w.options }, series = [], built = new WeakMap();
   if (!styled) { styled = true; view.element("style", "", document.head, CSS); }
   const svg = (tag, a, parent, t) => { const e = document.createElementNS(SVG, tag); for (const k in a) e.setAttribute(k, a[k]); if (t !== undefined) e.textContent = t; parent.append(e); return e; };
-  const button = (name, parent, click) => { const b = view.element("button", "", parent, name); b.type = "button"; b.onclick = click; return b; };
   const toggle = (b, on) => b.setAttribute("aria-pressed", on);
 
-  const legend = view.element("div", "sviz-legend", w.tools), bWhole = button(words.whole, w.tools, () => { zoom = null; view.redraw(); });
-  const bLog = button(words.log, w.tools, () => { log = !log; view.redraw(); }), bTable = button(words.table, w.tools, () => { table = !table; view.redraw(); });
+  const legend = view.element("div", "sviz-legend", w.tools);
   const box = view.element("div", "sviz-chart", w.body), height = o.height || (view.pin.embedded ? 280 : 0);
   if (height) { box.classList.add("fixed"); box.style.height = height + "px"; }
   view.write(view.element("div", "sviz-ylabel", box), o.ylabel);
   const plot = view.element("div", "sviz-plot", box), note = view.element("div", "sviz-note", box); view.write(view.element("div", "sviz-xlabel", box), o.xlabel);
   const root = svg("svg", { role: "img" }, plot), tip = view.element("div", "sviz-tip", plot), sheet = view.element("div", "sviz-table", plot);
-  root.setAttribute("aria-label", w.box.querySelector(".sviz-title").textContent);
+  root.setAttribute("aria-label", w.name);
 
   const axis = typeof o.x_is_instant === "string" ? clock.axes.indexOf(o.x_is_instant) : clock.axes.length - 1;
   let log = !!o.log, zoom = null, table = false, scale = null, marks = null, from = null, over = null;
+
+  w.panel.section(words.display, kit => {
+    const row = kit.buttons(); kit.button(words.log, () => { log = !log; kit.again(); view.redraw(); }, row, log); kit.button(words.table, () => { table = !table; kit.again(); view.redraw(); }, row, table);
+    kit.button(words.whole, () => { zoom = null; view.redraw(); }, row); kit.text(words.help);
+  });
 
   // the samples seen now, one entry per visible series that has some
   const seen = () => series.flatMap(s => {
@@ -170,7 +175,6 @@ export function open(w) {
 
   function draw() {
     const list = seen();
-    toggle(bLog, log); toggle(bTable, table); bWhole.style.display = zoom && !table ? "" : "none"; bLog.style.display = table ? "none" : "";
     root.style.display = table ? "none" : ""; sheet.style.display = table ? "" : "none"; note.textContent = ""; if (table) { tip.style.display = "none"; return rows(list); }
     const W = plot.clientWidth, H = plot.clientHeight; root.setAttribute("width", W); root.setAttribute("height", H);
     const e = extent(list); root.textContent = ""; scale = null;
@@ -201,8 +205,8 @@ export function open(w) {
       svg("path", { d: dots.join(""), stroke: s.color, "stroke-width": size, "stroke-linecap": "round", class: "sviz-dots" }, inner);
     }
     if (o.x_is_instant && clock.now[axis] !== null) svg("line", { x1: X(clock.now[axis]), x2: X(clock.now[axis]), y1: T, y2: H - B, stroke: "var(--sviz-accent)", class: "sviz-now" }, inner);
-    marks = { select: svg("rect", { y: T, height: Math.max(0, H - T - B), x: 0, width: 0, fill: "var(--sviz-accent)", "fill-opacity": .15 }, inner), line: svg("line", { y1: T, y2: H - B, stroke: "var(--sviz-dim)", visibility: "hidden" }, inner),
-      dots: list.map(({ s }) => svg("circle", { r: 4.5, fill: s.color, stroke: "var(--sviz-bg)", "stroke-width": 2, visibility: "hidden" }, inner)) };
+    marks = { select: svg("rect", { class: "sviz-mark", y: T, height: Math.max(0, H - T - B), x: 0, width: 0, fill: "var(--sviz-accent)", "fill-opacity": .15 }, inner), line: svg("line", { class: "sviz-mark", y1: T, y2: H - B, stroke: "var(--sviz-dim)", visibility: "hidden" }, inner),
+      dots: list.map(({ s }) => svg("circle", { class: "sviz-mark", r: 4.5, fill: s.color, stroke: "var(--sviz-bg)", "stroke-width": 2, visibility: "hidden" }, inner)) };
     if (over !== null) hover(over);
   }
 
@@ -249,6 +253,13 @@ export function open(w) {
     view.redraw();
   });
   root.addEventListener("dblclick", () => { zoom = null; view.redraw(); });
+  root.addEventListener("wheel", e => {
+    if (!scale) return; if (!w.nav.on()) return w.nav.pulse();
+    const { e: x, W } = scale, wide = W - L - R, span = x.x1 - x.x0;
+    if (e.ctrlKey || e.metaKey) { const k = Math.exp(e.deltaY * .01), c = x.x0 + (Math.max(L, Math.min(W - R, where(e))) - L) / wide * span; zoom = [c - (c - x.x0) * k, c + (x.x1 - c) * k]; }
+    else if (zoom) { const d = (e.deltaX + e.deltaY) / wide * span; zoom = [x.x0 + d, x.x1 + d]; } else return;      // ( all of it is there: the wheel is for the page )
+    e.preventDefault(); view.redraw();
+  }, { passive: false });
 
   function rows(list) {                      // one row per x, one column per series
     const all = new Map(), top = sheet.scrollTop;
@@ -263,14 +274,46 @@ export function open(w) {
 
   const key = (s, parent) => { const k = view.element("i", "sviz-key" + (s.item.kind === "points" ? " points" : s.dash ? " dash" : ""), parent); k.style[s.item.kind === "points" ? "background" : "borderColor"] = s.color; return k; };
 
+  // ── what is saved: the same drawing, complete in itself: its colours said, its title, its names
+  const LIGHT = { "--sviz-bg": "#ffffff", "--sviz-fg": "#222222", "--sviz-strong": "#000000", "--sviz-dim": "#555555", "--sviz-line": "#dddddd", "--sviz-accent": "#2266cc" }, plain = t => (t || "").replace(/\\\(|\\\)|\$\$/g, "").trim();
+  function saved({ light, film } = {}) {
+    const was = table; table = false; draw(); const W = plot.clientWidth, H = plot.clientHeight, style = getComputedStyle(root), colour = v => v.replace(/var\((--[\w-]+)\)/g, (_, n) => light && LIGHT[n] || style.getPropertyValue(n).trim());
+    const names = series.filter(s => !s.hidden && s.item.name), out = document.createElementNS(SVG, "svg"), top = 30 + (o.ylabel ? 18 : 0), all = top + H + (o.xlabel ? 22 : 0), copy = root.cloneNode(true);
+    for (const [k, v] of Object.entries({ xmlns: SVG, width: W, height: all, viewBox: `0 0 ${W} ${all}`, "font-family": "Helvetica, Arial, sans-serif", "font-size": 12 })) out.setAttribute(k, v);
+    svg("rect", { width: W, height: all, fill: "var(--sviz-bg)" }, out); const ink = document.createElement("canvas").getContext("2d"), wide = (t, bold) => { ink.font = `${bold ? "bold " : ""}13px Helvetica, Arial, sans-serif`; return ink.measureText(t).width; };
+    let x = 10; if (w.name) { svg("text", { x, y: 19, fill: "var(--sviz-strong)", "font-weight": "bold", "font-size": 13 }, out, plain(w.name)); x += wide(plain(w.name), true) + 16; }
+    for (const s of names) {
+      if (s.item.kind === "points") svg("circle", { cx: x + 7, cy: 15, r: 4.5, fill: s.color }, out); else svg("path", { d: `M${x} 15h14`, stroke: s.color, "stroke-width": 3, ...(s.dash ? { "stroke-dasharray": "5 3" } : {}) }, out);
+      svg("text", { x: x + 20, y: 19, fill: "var(--sviz-fg)", "font-size": 13 }, out, plain(s.item.name)); x += 34 + wide(plain(s.item.name));
+    }
+    if (o.ylabel) svg("text", { x: 10, y: 38, fill: "var(--sviz-dim)" }, out, plain(o.ylabel)); if (o.xlabel) svg("text", { x: L + (W - L - R) / 2, y: all - 8, fill: "var(--sviz-dim)", "text-anchor": "middle" }, out, plain(o.xlabel));
+    for (const e of copy.querySelectorAll(film ? ".sviz-mark" : ".sviz-mark,.sviz-now")) e.remove(); for (const a of ["style", "role", "aria-label"]) copy.removeAttribute(a);
+    for (const t of copy.querySelectorAll("text")) t.setAttribute("fill", "var(--sviz-dim)"); copy.setAttribute("y", top); out.append(copy);
+    for (const e of out.querySelectorAll("*")) for (const a of ["fill", "stroke"]) if (e.hasAttribute(a)) e.setAttribute(a, colour(e.getAttribute(a)));
+    if (was) { table = true; draw(); }
+    return { text: new XMLSerializer().serializeToString(out), W, H: all };
+  }
+  async function picture({ scale: k = 1, light, film } = {}) {
+    const { text, W, H } = saved({ light, film }), url = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" })), i = new Image(), c = document.createElement("canvas");
+    try { i.src = url; await i.decode(); } finally { URL.revokeObjectURL(url); }
+    c.width = Math.round(W * k); c.height = Math.round(H * k); c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); return c;
+  }
+  function csv() {                           // one row per x, in order; a hole where a series has nothing there
+    const list = seen(), quoted = t => /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t, columns = [], all = new Map();
+    for (const { s, d } of list) { const name = plain(s.item.name) || "y"; columns.push([name, d, d.y]); if (d.errors) columns.push([`${name} ${words.low}`, d, d.low], [`${name} ${words.high}`, d, d.high]); }
+    columns.forEach(([, d, c], k) => { for (let i = 0; i < d.n; i++) { const x = d.x.a[i]; if (!all.has(x)) all.set(x, []); all.get(x)[k] = c.a[i]; } });
+    const lines = [...all.keys()].sort((a, b) => a - b).map(x => [x, ...columns.map((_, k) => all.get(x)[k])].map(v => v === undefined || v !== v ? "" : String(v)).join());
+    return [[plain(o.xlabel) || "x", ...columns.map(c => c[0])].map(quoted).join(), ...lines, ""].join("\n");
+  }
+
   new ResizeObserver(() => view.redraw()).observe(plot);
   return {
     item(item) {                             // eight hues, in a fixed order; past them the same ones, dashed
       const k = series.length, s = { item, color: item.options.color || `var(--sviz-${k % 8 + 1})`, dash: k >= 8, hidden: false, shown: null, plain: item.name.replace(/\\\(|\\\)/g, "") };
       series.push(s);
       if (!item.name) return;
-      const b = button("", legend, () => { s.hidden = !s.hidden; toggle(b, !s.hidden); view.redraw(); }); toggle(b, true); key(s, b); view.write(view.element("span", "", b), item.name);
+      const b = view.element("button", "", legend); b.type = "button"; b.onclick = () => { s.hidden = !s.hidden; toggle(b, !s.hidden); view.redraw(); }; toggle(b, true); key(s, b); view.write(view.element("span", "", b), item.name);
     },
-    draw,
+    draw, picture, csv, svg: a => saved(a).text, settled: () => seen().length > 0 || !series.length, twin: () => ({ ...w.options, log, x_is_instant: o.x_is_instant }),
   };
 }
