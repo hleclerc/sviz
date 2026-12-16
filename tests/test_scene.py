@@ -349,3 +349,14 @@ def test_in_the_plane_lines_are_over_discs_and_under_dots( tmp_path, browser, se
     x0, y0, W, H = browser.js( PLACE + "( 0 )" ); scale = min( W / 4, H / 2 ) * .96
     colour = lambda x: browser.js( f"{ PIXEL }( 0, { W / 2 + ( x - 2 ) * scale }, { H / 2 } )" )
     assert colour( 1 ) == colour( 2 ) == [ 255, 255, 255 ] and colour( 3 ) == [ 255, 0, 0 ]
+
+
+def test_dots_are_smaller_when_they_are_many( tmp_path, browser, serve ):
+    """the width of the dot on the right, the others being together on the left"""
+    def width( nb, name ):
+        with sviz.View( tmp_path / name ) as view:
+            s = view.scene(); s.cloud( "left", color = "#00ff00" ).set( np.tile( [ [ 0., 0. ] ], ( nb, 1 ) ) ); s.cloud( "right", color = "#ff0000" ).set( [ [ 1., 0. ] ] )
+        shown( browser, serve( tmp_path / name ) ); x0, y0, W, H = browser.js( PLACE + "( 0 )" )
+        return sum( browser.js( f"{ PIXEL }( 0, { W / 2 + .5 * .96 * W + d / 2 }, { H / 2 } )" )[ 0 ] > 128 for d in range( -10, 11 ) ) / 2
+    few, many = width( 10, "few" ), width( 5000, "many" )
+    assert 5 <= few <= 7 and 2 <= many <= 3.5, ( few, many )

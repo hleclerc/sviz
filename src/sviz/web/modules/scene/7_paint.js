@@ -3,13 +3,19 @@
 // One picture of a scene `s`: what it shows ( s.things: { item, made, next, colour } ), from where ( s.camera ), and how ( s.look ). It is left in the canvas of the card, from its
 // lower left corner, w × h pixels.
 
+// the radius of what has none, in pixels: 3, less in the plane when they are many for the room there is, so that a dense cloud still shows its dots
+function dotRadius({ things, flat, look, ratio }, w, h) {
+  const nb = flat ? things.reduce((nb, t) => nb + (t.item.kind === "cloud" && !t.made.radii ? t.made.n : 0), 0) : 0;
+  return ratio * Math.max(look.least, Math.min(look.dot, .08 * Math.sqrt(w * h / Math.max(1, nb)) / ratio));
+}
+
 function paint(s, w, h) {
   const { gl } = card, { camera, things, look, flat } = s, box = things.reduce((b, t) => b.join(t.made.box), new Box().join(s.box));
   if (box.empty) box.add([-1, -1, flat ? 0 : -1], [1, 1, flat ? 0 : 1]);
   const m = camera.matrices(box), cut = !flat && s.cut.on, pixels = camera.parallel ? h / 2 / camera.half : h / 2 / Math.tan(OPENING / 2), of = kind => things.filter(t => t.item.kind === kind);
   const corner = cut ? [0, 1, 2].flatMap(k => { const n = [0, 1, 2].map(r => s.cut.side[k] * m.view[4 * k + r]), q = [0, 1, 2].map(r => m.view[r] * s.cut.at[0] + m.view[4 + r] * s.cut.at[1] + m.view[8 + r] * s.cut.at[2] + m.view[12 + r]); return [...n, dot(n, q)]; }) : new Array(12).fill(0);
   const size = [w, h], all = { uAll: m.all, uView: m.view, uP: m.P, uPixels: pixels, uParallel: +camera.parallel, uHalf: [w / 2, h / 2], uSize: size, uDepth: m.depth, uCut: +cut, uCutS: s.cut.side, uCutC: s.cut.at, uCutP: corner,
-    uBall: +!flat, uFlat: +flat, uBoxLo: flat ? [-1e30, -1e30, -1e30] : s.box.lo, uBoxHi: flat ? [1e30, 1e30, 1e30] : s.box.hi, uScale: look.size, uDot: look.dot * s.ratio * look.size, uMix: 0, uGrow: 0, uByDepth: 0, uAlpha: 1, uDash: 0 };
+    uBall: +!flat, uFlat: +flat, uBoxLo: flat ? [-1e30, -1e30, -1e30] : s.box.lo, uBoxHi: flat ? [1e30, 1e30, 1e30] : s.box.hi, uScale: look.size, uDot: dotRadius(s, w, h) * look.size, uMix: 0, uGrow: 0, uByDepth: 0, uAlpha: 1, uDash: 0 };
   const sums = sumOf(s, cut), shaded = !flat && (look.relief || look.contact) && !sums, last = shaded ? card.target("picture").f : null;
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, last); gl.viewport(0, 0, w, h); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, w, h);
