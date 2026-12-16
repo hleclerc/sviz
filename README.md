@@ -83,6 +83,8 @@ too. A colour may differ: `color = "light-dark( #a33, #f88 )"`, or a pair `color
 `View( one_file = True, compact = True )` keeps all the arrays in one file, of which the page only asks for the parts it shows. `playable = False` draws the slider without its button,
 `view.chart( …, away = True )` leaves a window on the shelf, `scene.image( …, shown = False )` an item to be shown from the panel.
 
+After an update of sviz, `python -m sviz refresh DIRECTORY` gives the new JavaScript to the views of a site, without computing them again.
+
 ## In a page of one's own
 
 ```python
