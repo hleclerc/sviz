@@ -1,0 +1,24 @@
+from __future__ import annotations
+
+from .Samples import Line, Points
+from .Window import Window
+
+
+class Chart( Window ):
+    """Curves and measures over the same two axes.
+
+    log, xlog       the scale one starts with, for y and for x ( the page has a button for y )
+    xlabel, ylabel  what the axes are; `\\( … \\)` is a formula there, as in every title and name
+    height          in pixels; else what the page gives
+    x_is_instant    x is what `at` says elsewhere in the view: the instant shown is marked, and a click goes to another
+    """
+    kind = "chart"
+
+    def __init__( self, view, title = "", *, log = False, xlog = False, xlabel = "", ylabel = "", height = None, x_is_instant = False ):
+        super().__init__( view, title, log = log, xlog = xlog, xlabel = xlabel, ylabel = ylabel, height = height, x_is_instant = x_is_instant )
+
+    def line( self, name = "", *, color = None ) -> Line:
+        return Line( self, name, color = color )
+
+    def points( self, name = "", *, color = None ) -> Points:
+        return Points( self, name, color = color )

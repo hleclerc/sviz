@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+dist/
+node_modules/
+rapports/
+errand-outputs/
+errand-cache/
+.pytest_cache/
+*.view/
