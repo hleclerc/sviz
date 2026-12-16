@@ -61,6 +61,15 @@ the plane, on the faces of the cut ( `show = "cut"` ) or along the lines of sigh
 An error is `err = …` ( on each side ), or `low = …, high = …`. A value that is not finite is a hole in the curve. `\( … \)` is a formula in
 every title, name and label.
 
+## In the page
+
+Over a window, its title; with the pointer in it, two icons: the panel, where everything that can be set is, and the switch that gives the wheel to the windows or to the page.
+
+- **The windows move** by their title: onto the edge of another one, beside it; onto its middle, in its place. The gap between two of them sets their sizes. From the panel, a window floats, is put away,
+  is duplicated ( another point of view, another field ). The browser keeps all this; `View( layout = [ [ "Balls", "Object" ], "Loss" ] )` says the start, `layout = False` a plain grid.
+- **A scale of colours** moves too, and a click on it chooses the field, the colours and their range.
+- **Saved from the panel**: PNG at one, two or four times the size; SVG and CSV for a chart; GIF or WebM along an axis of instants.
+
 ## In a page of one's own
 
 ```python

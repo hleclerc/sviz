@@ -4,9 +4,11 @@ A module is one JavaScript file, complete in itself: it imports nothing. `core` 
 
 | module | size | loaded when |
 |---|---|---|
-| `core` | 21 kB | always |
-| `chart` | 20 kB | a chart appears |
-| `scene` | 100 kB | a scene appears: points, images, faces, cells, volumes |
+| `core` | 36 kB | always |
+| `desk` | 12 kB | the view has its own page: tiles, floating windows |
+| `export` | 12 kB | a panel is opened: PNG, GIF, WebM |
+| `chart` | 25 kB | a chart appears |
+| `scene` | 103 kB | a scene appears: points, images, faces, cells, volumes |
 | `math` | 650 kB | a `\( … \)` appears in a text; KaTeX, its style and its fonts |
 
 `index.html` holds the SHA-256 of each one, and the browser refuses any other content. Where a file comes from therefore does not matter: a copy in the
@@ -32,10 +34,13 @@ Region( view, "Cells of a region", radius = 3 )
 ```js
 export const open = w => {
   // w.body, w.tools       the elements to fill: the window, the right of its title
+  // w.panel               w.panel.section( "display", kit => { kit.check( "axes", on, v => … ); … } ): check, range, select, choice, button, text
+  // w.nav                 w.nav.on(): the wheel is for the window; else leave it to the page, and w.nav.pulse() shows the switch
   // w.options             what Python gave; w.settings: those of the profile
   // w.view, w.clock       the page ( element, write, numbers, redraw ), the instants
   return {
     item(i) { },           // once per item, before its data: i.kind, i.name, i.options
+    picture({ scale }) { },      // optional: a canvas; PNG, GIF and WebM are then offered. Also svg(), csv(), settled(), twin(), close(): see `core.js`
     draw(instant) { },     // after anything that changed, at most once per frame; i.state(instant) gives { set, added } or null. An instant is a list, one number per axis
   };
 };

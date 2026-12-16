@@ -73,6 +73,15 @@ def test_a_narrow_page_scrolls( tmp_path, browser, serve ):
     assert len( { round( r[ 0 ] ) for r in p.values() } ) == 1 and all( r[ 3 ] >= 199 for r in p.values() ) and browser.js( "document.documentElement.scrollHeight" ) > 800
 
 
+def test_in_a_text( tmp_path, browser, serve ):
+    view = sviz.View( tmp_path, embedded = True ); c = view.chart( "C" ); c.line( "c" ).set( [ 0, 1 ], [ 1, 2 ], err = [ 0, 1 ] ); s = view.scene( "S", height = 150 ); s.cloud( "b" ).set( [ [ 0, 0, 0 ], [ 1, 1, 1 ] ], radius = .4 )
+    ( tmp_path / "index.html" ).write_text( f"<meta charset=utf-8><body><p>text</p>{ c.place() }{ s.place() }<p>more</p>{ view.head() }" ); view.close(); p = ready( browser, serve( tmp_path ), 1, width = 900, height = 700 )
+    title = browser.js( "( r => [ r.x, r.y ] )( document.querySelectorAll( '.sviz-title' )[ 1 ].getBoundingClientRect() )" ); browser.drag( title[ 0 ] + 8, title[ 1 ] + 8, title[ 0 ] + 10, title[ 1 ] - 200 ); time.sleep( .3 ); assert browser.js( PLACES ) == p
+    browser.js( "document.querySelectorAll( '.sviz-set' )[ 1 ].click()" ); time.sleep( .2 ); panel = "document.querySelector( '.sviz-panel' )"
+    assert "duplicate" not in browser.js( panel + ".textContent" ) and browser.js( panel + ".clientHeight" ) > 300                # past a low window, not cut by it
+    assert browser.js( f"( r => r.bottom <= innerHeight )( { panel }.getBoundingClientRect() )" ) and browser.said() == []
+
+
 def test_icons_and_panel( tmp_path, browser, serve ):
     four( tmp_path ); p = ready( browser, serve( tmp_path ) ); seen = "[ ...document.querySelectorAll( '.sviz-window' ) ].map( w => [ ...w.querySelectorAll( '.sviz-icon' ) ].map( b => getComputedStyle( b ).display === 'none' ? 0 : +getComputedStyle( b ).opacity ).join( '' ) )"
     browser.move( 600, 795 ); time.sleep( .4 ); assert browser.js( seen ) == [ "000" ] * 4                                        # only the titles

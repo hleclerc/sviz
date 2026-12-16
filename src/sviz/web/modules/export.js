@@ -47,10 +47,10 @@ const bucket = (p, i) => (p[i] >> 3) << 10 | (p[i + 1] >> 3) << 5 | p[i + 2] >> 
 
 async function gif({ n, fps, picture, say }) {
   const read = async k => { const c = await picture(k); return { W: c.width, H: c.height, p: c.getContext("2d").getImageData(0, 0, c.width, c.height).data }; };
-  // the 256 most frequent colours, 5 bits per channel, each one the mean of what it stands for
+  // the colours met, 5 bits per channel, shared out in 256 boxes: a colour that is rare but far from the others has its own
   const count = new Float64Array(32768), sum = new Float64Array(3 * 32768); let W = 0, H = 0;
   for (let k = 0; k < n; k++) { say(`GIF ${k + 1} / ${2 * n}`); const { p, ...size } = await read(k); if (!k) ({ W, H } = size); for (let i = 0; i < p.length; i += 4) { const c = bucket(p, i); count[c]++; for (let j = 0; j < 3; j++) sum[3 * c + j] += p[i + j]; } }
-  const used = [...count.keys()].filter(c => count[c]).sort((a, b) => count[b] - count[a]), mean = c => [0, 1, 2].map(j => sum[3 * c + j] / count[c]), colours = used.slice(0, 256).map(mean), nearest = new Uint8Array(32768);
+  const used = [...count.keys()].filter(c => count[c]), mean = c => [0, 1, 2].map(j => sum[3 * c + j] / count[c]), colours = shared(used.map(c => ({ v: mean(c), n: count[c] })), 256), nearest = new Uint8Array(32768);
   for (const c of used) { const v = mean(c); let best = 0, d = Infinity; colours.forEach((q, e) => { const f = (v[0] - q[0]) ** 2 + (v[1] - q[1]) ** 2 + (v[2] - q[2]) ** 2; if (f < d) { d = f; best = e; } }); nearest[c] = best; }
   const out = new Bytes(), text = t => [...t].map(c => c.charCodeAt(0)), two = v => [v & 255, v >> 8]; out.push(...text("GIF89a"), ...two(W), ...two(H), 0xF7, 0, 0);
   for (let e = 0; e < 256; e++) out.push(...(colours[e] || [0, 0, 0]).map(Math.round)); out.push(0x21, 0xFF, 11, ...text("NETSCAPE2.0"), 3, 1, 0, 0, 0);
@@ -63,6 +63,20 @@ async function gif({ n, fps, picture, say }) {
     out.push(0x21, 0xF9, 4, 4, ...two(Math.round(100 * (k === n - 1 ? 1.5 : 1 / fps))), 0, 0, 0x2C, ...two(x0), ...two(y0), ...two(w), ...two(h), 0); lzw(part, out); before = now;      // ( the last one stays a moment )
   }
   out.push(0x3B); return new Blob([out.all], { type: "image/gif" });
+}
+
+// boxes cut in two, the one that loses the most first, until there are `most`: the mean of each one
+function shared(all, most) {
+  const box = list => {
+    const n = list.reduce((a, c) => a + c.n, 0), mean = [0, 1, 2].map(j => list.reduce((a, c) => a + c.n * c.v[j], 0) / n), wide = [0, 1, 2].map(j => list.reduce((a, c) => a + Math.sqrt(c.n) * (c.v[j] - mean[j]) ** 2, 0)), j = wide.indexOf(Math.max(...wide));
+    return { list, mean, j, lost: list.length > 1 ? wide[j] : 0 };
+  };
+  const boxes = [box(all)];
+  while (boxes.length < most) {
+    let k = 0; boxes.forEach((b, i) => { if (b.lost > boxes[k].lost) k = i; }); const { list, j, mean, lost } = boxes[k]; if (!lost) break;
+    boxes.splice(k, 1, box(list.filter(c => c.v[j] <= mean[j])), box(list.filter(c => c.v[j] > mean[j])));
+  }
+  return boxes.map(b => b.mean);
 }
 
 function lzw(values, out) {                  // codes from 9 to 12 bits, in blocks of 255 bytes
