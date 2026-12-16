@@ -156,7 +156,7 @@ def test_gestures( tmp_path, browser, serve ):
     browser.drag( x + w / 2, y + h / 2, x + w / 2 + 90, y + h / 2 + 40 ); time.sleep( .6 )
     after = see(); assert after[ 0 ] == after[ 1 ] != before[ 0 ] and after[ 2 ] == before[ 2 ]      # the point of view of a is that of b, not that of c
     browser.js( "document.querySelector( '.sviz-scene canvas' ).dispatchEvent( new WheelEvent( 'wheel', { deltaY: -40, ctrlKey: true, clientX: %f, clientY: %f, bubbles: true, cancelable: true } ) )" % ( x + w / 2, y + h / 2 ) ); time.sleep( .6 )
-    assert see()[ 0 ][ "h" ] > 1.2 * after[ 0 ][ "h" ]
+    assert see()[ 0 ][ "w" ] > 1.2 * after[ 0 ][ "w" ]                          # the width: the height may reach the edges of the window
     browser.js( "document.querySelector( '.sviz-scene canvas' ).dispatchEvent( new MouseEvent( 'dblclick' ) )" ); time.sleep( .4 )
     assert see() == before
 
