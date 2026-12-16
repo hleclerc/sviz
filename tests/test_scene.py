@@ -336,3 +336,16 @@ def test_a_box_of_its_own_and_contents_written_once( tmp_path ):
     assert len( list( ( tmp_path / "data" ).iterdir() ) ) == len( files ) and said[ 0 ][ "position" ] == said[ 1 ][ "position" ] == said[ 4 ][ "position" ]
     assert said[ -1 ][ "radius" ][ "shape" ] == [ 802 ] and len( { v[ "file" ] for v in map( json.loads, files ) } ) == len( files )
     assert said[ 0 ][ "box" ] == [ [ 0, 0 ], [ 1, 1 ] ] and said[ 1 ][ "box" ] is None and said[ -1 ][ "box" ][ 1 ][ 0 ] == 50
+
+
+def test_in_the_plane_lines_are_over_discs_and_under_dots( tmp_path, browser, serve ):
+    with sviz.View( tmp_path ) as view:
+        s = view.scene()
+        s.edges( "line", color = "#ffffff", width = 4 ).set( [ [ 0, 0 ], [ 4, 0 ] ] )
+        s.cloud( "disc", color = "#00ff00" ).set( [ [ 1, 0 ] ], radius = .5 )
+        s.cloud( "dot", color = "#ff0000" ).set( [ [ 3, 0 ] ] )
+        s.cloud( "frame", shown = False ).set( [ [ 0, -1 ], [ 4, 1 ] ] )
+    shown( browser, serve( tmp_path ) )
+    x0, y0, W, H = browser.js( PLACE + "( 0 )" ); scale = min( W / 4, H / 2 ) * .96
+    colour = lambda x: browser.js( f"{ PIXEL }( 0, { W / 2 + ( x - 2 ) * scale }, { H / 2 } )" )
+    assert colour( 1 ) == colour( 2 ) == [ 255, 255, 255 ] and colour( 3 ) == [ 255, 0, 0 ]

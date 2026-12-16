@@ -45,6 +45,17 @@ function paint(s, w, h) {
   }
   gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true);
 
+  // clouds; those that are summed are not drawn. In the plane, discs are surfaces, under the edges, and dots are marks, over them
+  const points = (t, more = {}) => {
+    const l = t.made.points, own = dress(l, t), next = s.phase > 0 && t.next && t.next !== t.made && t.next.n === t.made.n ? t.next.points : null;
+    if (next) card.attribute(1, ...next.buffers[0], 1);
+    return { ...all, ...own, uMix: next ? s.phase : 0, uByDepth: +(!flat && look.byDepth && !(own.uPaint & 2)), ...more };
+  };
+  const under = t => flat && !!t.made.radii, clouds = when => {
+    for (const t of of("cloud")) if (when(t) && !(sums && sums.clouds.includes(t))) { card.use("points", points(t)); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, t.made.n); }
+  };
+  clouds(under);
+
   // edges; the hidden ones pale, by a first pass that no depth stops
   for (const t of things.filter(t => t.made.lines)) {
     const l = t.made.lines, own = dress(l, t), width = (t.item.options.width || 1.6) * s.ratio, dash = t.item.options.dashed ? 9 * s.ratio : 0;
@@ -58,13 +69,7 @@ function paint(s, w, h) {
     gl.depthMask(true);
   }
 
-  // clouds; those that are summed are not drawn
-  const points = (t, more = {}) => {
-    const l = t.made.points, own = dress(l, t), next = s.phase > 0 && t.next && t.next !== t.made && t.next.n === t.made.n ? t.next.points : null;
-    if (next) card.attribute(1, ...next.buffers[0], 1);
-    return { ...all, ...own, uMix: next ? s.phase : 0, uByDepth: +(!flat && look.byDepth && !(own.uPaint & 2)), ...more };
-  };
-  for (const t of of("cloud")) if (!sums || !sums.clouds.includes(t)) { card.use("points", points(t)); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, t.made.n); }
+  clouds(t => !under(t));
 
   if (sums) {
     const through = +sums.through, into = card.target("sums", true), balls = sums.source === 1 ? [] : sums.clouds, v = sums.volume && sums.volume.made;
