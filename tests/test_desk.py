@@ -64,7 +64,7 @@ def test_float_away_twin( tmp_path, browser, serve ):
     browser.js( "document.querySelector( '.sviz-away button' ).click()" ); time.sleep( .3 ); assert "D" in browser.js( PLACES )
     browser.js( BUTTON + "( 0, 'duplicate' )" ); browser.until( SHOWN % ( 3, 2 ) ); same = "[ ...document.querySelectorAll( '.sviz-title' ) ].filter( t => t.textContent === 'A' ).length"
     assert browser.js( same ) == 2; again( browser, 3 ); assert browser.js( same ) == 2                                      # it is kept too
-    browser.js( BUTTON + "( [ ...document.querySelectorAll( '.sviz-window' ) ].findIndex( w => w.querySelector( '.sviz-title' ).textContent === 'A' ) + 1, 'remove' )" ); time.sleep( .3 )
+    browser.js( BUTTON + "( [ ...document.querySelectorAll( '.sviz-window' ) ].findLastIndex( w => w.querySelector( '.sviz-title' ).textContent === 'A' ), 'remove' )" ); time.sleep( .3 )
     assert browser.js( same ) == 1 and browser.said() == []
 
 

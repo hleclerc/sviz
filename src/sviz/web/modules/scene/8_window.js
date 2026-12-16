@@ -122,7 +122,7 @@ export function open(w) {
     rig.camera.size = [canvas.clientWidth, canvas.clientHeight]; rig.camera.aim = (x, y) => pick(x, y)?.p;
     s.background = colourOf(options.background || "var(--sviz-bg)", box); s.dark = s.background[0] + s.background[1] + s.background[2] < 1.5; s.ratio = devicePixelRatio * scale;
     const seen = s.things.map(t => s.field && t.made.range && t.made.parts ? t.made.range(s.field) : null), ever = s.field && joinRanges(things.map(t => everOf(t.item, s.field))), both = ever && ever[0] < 0 && ever[1] > 0;
-    s.ramp = s.look.map ? s.look.map : both ? "coolwarm" : s.dark ? "onDark" : "onLight"; s.range = s.scale === "typed" ? s.typed : s.scale === "ever" ? ever : joinRanges(seen); if (s.range && s.scale !== "typed" && s.ramp === "coolwarm" && both) s.range = even(s.range); if (s.range && !(s.range[1] > s.range[0])) s.range = [s.range[0], s.range[0] + 1];
+    s.ramp = s.look.map ? s.look.map : both ? "coolwarm" : s.dark ? "onDark" : "onLight"; s.range = s.scale === "typed" ? s.typed : s.scale === "ever" ? ever : joinRanges(seen); if (s.range && s.scale !== "typed" && s.ramp === "coolwarm" && both) s.range = even(s.range); if (s.range && !(s.range[1] > s.range[0])) { const v = s.range[0], e = Math.abs(v) / 2 || .5; s.range = [v - e, v + e]; }      // ( one value: the middle colour )
     const sums = render(W, H, ink);
     sync(sums); box.dataset.drawn = +(box.dataset.drawn || 0) + 1; box.dataset.settled = s.settled;
   }
