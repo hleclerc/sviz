@@ -1,7 +1,7 @@
 // ── 8. window ────────────────────────────────────────────────────────────────
 
 const CSS = `
-.sviz-scene{position:absolute;inset:0;overflow:hidden;border-radius:0 0 8px 8px} .sviz-scene.fixed{position:relative} .sviz-scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab} .sviz-scene canvas:active{cursor:grabbing}
+.sviz-scene{position:absolute;inset:0;overflow:hidden;border-radius:0 0 8px 8px} .sviz-scene.fixed{position:relative} .sviz-scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab} [data-sviz-nav=false] .sviz-window:not(.large) .sviz-scene canvas{touch-action:auto} .sviz-scene canvas:active{cursor:grabbing}
 .sviz-names{display:flex;flex-wrap:wrap;gap:2px 12px} .sviz-window .sviz-names button{border:0;padding:0;color:var(--sviz-fg);font-size:13px;display:inline-flex;align-items:center;gap:6px} .sviz-window .sviz-names button[aria-pressed=false]{color:var(--sviz-dim);text-decoration:line-through}
 .sviz-dot{width:9px;height:9px;border-radius:50%;flex:none} .sviz-dot.grid{border-radius:2px}
 .sviz-window select{font:12px -apple-system,system-ui,sans-serif;color:var(--sviz-fg);background:var(--sviz-panel);border:1px solid var(--sviz-line);border-radius:5px;padding:1px 4px;margin:0;max-width:14em}
@@ -32,6 +32,7 @@ export function open(w) {
 
   const names = element("div", "sviz-names", w.tools), bar = element("span", "sviz-group", w.tools), bWhole = button(words.whole, w.tools, () => { whole(); rig.refresh(); }), bCut = button(words.cut, w.tools, () => { cut.on = !cut.on; rig.refresh(); });
   const bSet = button("⚙", w.tools, () => { panel.style.display = panel.style.display === "flex" ? "none" : "flex"; fill(); }); bSet.title = words.settings; bSet.setAttribute("aria-label", words.settings);
+  const nav = view.navigation(w.tools);
   const box = element("div", "sviz-scene", w.body), canvas = element("canvas", "", box), scales = element("div", "sviz-scales", box), panel = element("div", "sviz-panel", box), tip = element("div", "sviz-value", box), ink = canvas.getContext("2d");
   const height = options.height || (view.pin.embedded ? 420 : 0); if (height) { box.classList.add("fixed"); box.style.height = height + "px"; }
   canvas.tabIndex = 0; canvas.setAttribute("role", "img"); canvas.setAttribute("aria-label", w.box.querySelector(".sviz-title").textContent); canvas.title = "";
@@ -196,7 +197,7 @@ export function open(w) {
   const at = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, fingers = new Map();
   canvas.addEventListener("contextmenu", e => e.preventDefault());
   canvas.addEventListener("pointerdown", e => {
-    if (!rig.camera) return; canvas.setPointerCapture(e.pointerId); canvas.focus({ preventScroll: true }); const [x, y] = at(e); fingers.set(e.pointerId, [x, y]); rig.camera.stale = true; clearTimeout(resting);
+    if (!rig.camera || (e.pointerType === "touch" && !nav.on())) return; canvas.setPointerCapture(e.pointerId); canvas.focus({ preventScroll: true }); const [x, y] = at(e); fingers.set(e.pointerId, [x, y]); rig.camera.stale = true; clearTimeout(resting);
     const move = s.flat || e.shiftKey || e.button === 1 || e.button === 2;
     if (fingers.size === 2) { const [a, b] = [...fingers.values()], c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; held = { two: true, apart: Math.hypot(a[0] - b[0], a[1] - b[1]), x: c[0], y: c[1], depth: rig.camera.depthAt(...c) }; }
     else held = { move, x, y, depth: move ? rig.camera.depthAt(x, y) : 0 };                                   // ( that of the point held, for the whole gesture )
@@ -212,11 +213,11 @@ export function open(w) {
     moved();
   });
   for (const kind of ["pointerup", "pointercancel"]) canvas.addEventListener(kind, e => { fingers.delete(e.pointerId); held = null; });
-  canvas.addEventListener("pointerleave", () => { clearTimeout(resting); tip.style.display = "none"; if (view.pin.embedded && !held) canvas.blur(); });
+  canvas.addEventListener("pointerleave", () => { clearTimeout(resting); tip.style.display = "none"; });
   canvas.addEventListener("dblclick", () => { whole(); rig.refresh(); });
   let aimed = { x: 1e9, y: 1e9, time: -1e9, depth: 1 };
-  canvas.addEventListener("wheel", e => {    // in the page of someone else, the wheel is for the page, until one clicks here
-    if (!rig.camera || (!e.ctrlKey && !e.metaKey && view.pin.embedded && document.activeElement !== canvas)) return;
+  canvas.addEventListener("wheel", e => {
+    if (!nav.on()) return nav.pulse(); if (!rig.camera) return;
     e.preventDefault(); const [x, y] = at(e);
     if (Math.hypot(x - aimed.x, y - aimed.y) > 8 || e.timeStamp - aimed.time > 250) aimed.depth = rig.camera.depthAt(x, y); Object.assign(aimed, { x, y, time: e.timeStamp });
     if (e.ctrlKey || e.metaKey) aimed.depth *= rig.camera.closer(Math.exp(e.deltaY * .01), x, y, aimed.depth); else rig.camera.move(-e.deltaX, -e.deltaY, aimed.depth);

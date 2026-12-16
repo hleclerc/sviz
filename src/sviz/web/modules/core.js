@@ -14,8 +14,10 @@
 // seen then. An instant is a list, one number per axis of the view.
 
 const WORDS = {
-  en: { running: "running", quiet: "no news for", gone: "the server does not answer", again: "This page was written again.", reload: "Load it", play: "play", large: "the whole page" },
-  fr: { running: "en cours", quiet: "sans nouvelles depuis", gone: "le serveur ne répond plus", again: "Cette page a été réécrite.", reload: "La recharger", play: "dérouler", large: "toute la page" },
+  en: { running: "running", quiet: "no news for", gone: "the server does not answer", again: "This page was written again.", reload: "Load it", play: "play", large: "the whole page",
+    navOn: "the wheel, the pinch and the fingers move the scenes; a click gives them back to the page", navOff: "the wheel, the pinch and the fingers are for the page; a click gives them to the scenes" },
+  fr: { running: "en cours", quiet: "sans nouvelles depuis", gone: "le serveur ne répond plus", again: "Cette page a été réécrite.", reload: "La recharger", play: "dérouler", large: "toute la page",
+    navOn: "la molette, le pincement et les doigts bougent les scènes ; un clic les rend à la page", navOff: "la molette, le pincement et les doigts sont pour la page ; un clic les donne aux scènes" },
 };
 
 const CSS = `
@@ -38,6 +40,7 @@ const CSS = `
 .sviz-window button,.sviz-bar button,.sviz-again button{font:12px -apple-system,system-ui,sans-serif;color:var(--sviz-dim);background:none;border:1px solid var(--sviz-line);border-radius:5px;padding:1px 8px;margin:0;cursor:pointer}
 .sviz-window button:hover,.sviz-bar button:hover,.sviz-again button:hover{color:var(--sviz-fg);border-color:var(--sviz-dim)}
 .sviz-window button[aria-pressed=true]{color:var(--sviz-strong);border-color:var(--sviz-accent)}
+.sviz-window .sviz-nav{padding:1px 4px;line-height:0} .sviz-nav svg{width:14px;height:14px} .sviz-window .sviz-nav.pulse{color:var(--sviz-strong);border-color:var(--sviz-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--sviz-accent) 45%,transparent)}
 .sviz-said{margin:0;padding:1em;white-space:pre-wrap;color:var(--sviz-bad);background:none}
 .sviz-again{position:fixed;right:16px;bottom:16px;z-index:9;display:flex;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--sviz-accent);border-radius:8px;background:var(--sviz-panel);color:var(--sviz-fg);font:13px -apple-system,system-ui,sans-serif}
 `;
@@ -204,6 +207,7 @@ class Frame {                                // a window: its title, its tools, 
 class View {
   constructor(pin, load) {
     Object.assign(this, { pin, load, words: WORDS[pin.lang] || WORDS.en, lang: WORDS[pin.lang] ? pin.lang : "en", frames: new Map(), items: new Map(), files: new Map(), lists: new WeakMap(), bytes: 0, turn: 0, missing: 0, waiting: false });
+    this.navigates = !pin.embedded && window.self === window.top; this.switches = []; document.documentElement.dataset.svizNav = this.navigates;
     element("style", "", document.head, CSS);
     if (pin.embedded) return;                // each window has its own instants there, the whole page has the same here
     const page = element("div", "sviz-page", document.body);
@@ -212,6 +216,17 @@ class View {
 
   column() { return new Column(); }
   element(...args) { return element(...args); }
+
+  // Who has the wheel, the pinch and the fingers: the page, which scrolls, or the windows. One switch for the page, shown in each window that
+  // moves with them; off at the start, unless the view is alone in its page. A window that fills the page has them anyway
+  navigation(parent) {
+    const b = element("button", "sviz-nav", parent); b.type = "button"; this.switches.push(b);
+    b.innerHTML = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v16M2 10h16M7.5 4.5 10 2l2.5 2.5M7.5 15.5 10 18l2.5-2.5M4.5 7.5 2 10l2.5 2.5M15.5 7.5 18 10l-2.5 2.5"/></svg>';
+    const show = () => { document.documentElement.dataset.svizNav = this.navigates; for (const o of this.switches) { o.setAttribute("aria-pressed", this.navigates); o.title = this.navigates ? this.words.navOn : this.words.navOff; o.setAttribute("aria-label", o.title); } };
+    b.onclick = () => { this.navigates = !this.navigates; show(); };
+    let rest = 0; show();
+    return { on: () => this.navigates || !!b.closest(".sviz-window.large"), pulse: () => { b.classList.add("pulse"); clearTimeout(rest); rest = setTimeout(() => b.classList.remove("pulse"), 700); } };
+  }
 
   // a text of the program, with its formulas
   write(e, text) {

@@ -161,6 +161,27 @@ def test_gestures( tmp_path, browser, serve ):
     assert see() == before
 
 
+WHEEL = "( o => { const e = new WheelEvent( 'wheel', { deltaY: -40, bubbles: true, cancelable: true, ...o } ); document.querySelector( '.sviz-scene canvas' ).dispatchEvent( e ); return e.defaultPrevented; } )"
+NAV   = "[ ...document.querySelectorAll( '.sviz-nav' ) ]"
+
+def test_the_wheel_is_for_the_page_until_the_switch_is_on( tmp_path, browser, serve ):
+    with sviz.View( tmp_path / "v.view" ) as view:
+        for name in "ab":
+            view.scene( name ).cloud().set( [ [ 0, 0, 0 ], [ 1, 1, 1 ] ], radius = .3 )
+    url = serve( tmp_path )
+    shown( browser, url + "v.view/", 2 )
+    assert browser.js( WHEEL + "( {} )" ) and browser.js( NAV + ".every( b => b.getAttribute( 'aria-pressed' ) === 'true' )" )         # alone in its page
+    ( tmp_path / "index.html" ).write_text( "<iframe src='v.view/index.html' style='width:900px;height:600px'></iframe>" )
+    browser.open( url ); inside = lambda code: browser.js( f"frames[ 0 ].eval( { json.dumps( code ) } )" )
+    browser.until( "frames[ 0 ].document.querySelectorAll( '.sviz-nav' ).length === 2" ); time.sleep( .5 )
+    inside( "document.querySelector( '.sviz-scene canvas' ).focus()" )                  # whether one clicked there or not
+    assert not inside( WHEEL + "( {} )" ) and not inside( WHEEL + "( { ctrlKey: true } )" ) and inside( NAV + "[ 0 ].classList.contains( 'pulse' )" )
+    inside( NAV + "[ 1 ].click()" )                                                     # one switch for the page
+    assert inside( WHEEL + "( {} )" ) and inside( WHEEL + "( { ctrlKey: true } )" )
+    inside( NAV + "[ 0 ].click()" ); assert not inside( WHEEL + "( {} )" )
+    inside( "document.querySelector( '.sviz-large' ).click()" ); assert inside( WHEEL + "( {} )" )      # it fills the page
+
+
 def test_values_and_names( tmp_path, browser, serve ):
     with sviz.View( tmp_path ) as view:
         s = view.scene()
