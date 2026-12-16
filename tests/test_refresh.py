@@ -45,3 +45,11 @@ def test_a_module_that_is_not_known( tmp_path, monkeypatch ):
     ( tmp_path / "m.js" ).write_text( "export default 1" ); monkeypatch.setitem( sviz.modules, "mine", sviz.Module( "mine", tmp_path / "m.js" ) )
     sviz.View( tmp_path / "v.view" ).close(); monkeypatch.delitem( sviz.modules, "mine" )
     with pytest.raises( ValueError, match = "mine" ): refresh( tmp_path )
+
+
+def test_a_page_that_looks_for_its_modules_in_the_wrong_place( tmp_path ):
+    for name, place in ( ( "good", "../../sviz/" ), ( "wrong", "../sviz/" ), ( "elsewhere", "https://example.org/sviz/" ) ):
+        sviz.View( tmp_path / f"guide/{ name }.view", modules_from = [ place ] ).close()
+    sviz.View.copy_modules( tmp_path / "sviz" )
+    with pytest.raises( ValueError, match = r"wrong\.view" ) as e: refresh( tmp_path )
+    assert "good" not in str( e.value ) and "elsewhere" not in str( e.value )

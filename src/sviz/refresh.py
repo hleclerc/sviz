@@ -14,10 +14,10 @@ LOADER = re.compile( r"(</script>\s*<script>\n)// What a page holds itself.*?(</
 def refresh( directory ) -> list:
     """The pages of the views under `directory` ( or that of the view it is ) take the JavaScript of this sviz, their data untouched: for a site
     whose figures are not computed again. Where several views share their modules ( `modules_from` ), those go there too, and those that no page names
-    any more are removed. Gives the pages that were written."""
+    any more are removed. Gives the pages that were written. A page whose addresses lead to no module is an error, said once the others are done."""
     directory = Path( directory )
     known     = { m.name: m.pin() for m in modules.values() }
-    written, places = [], {}
+    written, places, sources = [], {}, {}
     for page in sorted( directory.rglob( "index.html" ) ):
         text  = page.read_text( encoding = "utf-8" )
         found = PIN.search( text )
@@ -33,12 +33,17 @@ def refresh( directory ) -> list:
         if new != text:
             page.write_text( new, encoding = "utf-8" )
             written.append( page )
-        for place in pin[ "from" ]:
-            if "://" not in place and not place.startswith( "/" ):
-                places.setdefault( ( page.parent / place ).resolve(), set() ).update( pin[ "modules" ] )
+        here = [ ( page.parent / place ).resolve() for place in pin[ "from" ] if "://" not in place and not place.startswith( "/" ) ]
+        for place in here:
+            places.setdefault( place, set() ).update( pin[ "modules" ] )
+        if len( here ) == len( pin[ "from" ] ):          # ( what another address holds is not known here )
+            sources[ page ] = here
     for place, names in places.items():
         if place.is_dir():
             _replace( place, names )
+    lost = [ f"{ page }: { ', '.join( map( str, here ) ) }" for page, here in sources.items() if not any( ( place / modules[ "core" ].file ).is_file() for place in here ) ]
+    if lost:
+        raise ValueError( "no module where these pages look for them ( `modules_from` ):\n" + "\n".join( lost ) )
     return written
 
 
