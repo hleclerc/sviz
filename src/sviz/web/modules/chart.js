@@ -136,6 +136,7 @@ export function open(w) {
   const root = svg("svg", { role: "img" }, plot), tip = view.element("div", "sviz-tip", plot), sheet = view.element("div", "sviz-table", plot);
   root.setAttribute("aria-label", w.box.querySelector(".sviz-title").textContent);
 
+  const axis = typeof o.x_is_instant === "string" ? clock.axes.indexOf(o.x_is_instant) : clock.axes.length - 1;
   let log = !!o.log, zoom = null, table = false, scale = null, marks = null, from = null, over = null;
 
   // the samples seen now, one entry per visible series that has some
@@ -199,7 +200,7 @@ export function open(w) {
       if (size > 3) svg("path", { d: dots.join(""), stroke: "var(--sviz-bg)", "stroke-width": size + 3, "stroke-linecap": "round" }, inner);
       svg("path", { d: dots.join(""), stroke: s.color, "stroke-width": size, "stroke-linecap": "round", class: "sviz-dots" }, inner);
     }
-    if (o.x_is_instant && clock.now !== null) svg("line", { x1: X(clock.now), x2: X(clock.now), y1: T, y2: H - B, stroke: "var(--sviz-accent)", class: "sviz-now" }, inner);
+    if (o.x_is_instant && clock.now[axis] !== null) svg("line", { x1: X(clock.now[axis]), x2: X(clock.now[axis]), y1: T, y2: H - B, stroke: "var(--sviz-accent)", class: "sviz-now" }, inner);
     marks = { select: svg("rect", { y: T, height: Math.max(0, H - T - B), x: 0, width: 0, fill: "var(--sviz-accent)", "fill-opacity": .15 }, inner), line: svg("line", { y1: T, y2: H - B, stroke: "var(--sviz-dim)", visibility: "hidden" }, inner),
       dots: list.map(({ s }) => svg("circle", { r: 4.5, fill: s.color, stroke: "var(--sviz-bg)", "stroke-width": 2, visibility: "hidden" }, inner)) };
     if (over !== null) hover(over);
@@ -244,7 +245,7 @@ export function open(w) {
     const { W, e: x } = scale, value = p => x.x0 + (Math.max(L, Math.min(W - R, p)) - L) / (W - L - R) * (x.x1 - x.x0), a = Math.min(from, where(e)), b = Math.max(from, where(e));
     from = null;
     if (b - a > 8) zoom = [value(a), value(b)];
-    else if (o.x_is_instant && clock.instants.length) clock.nearest(o.xlog ? 10 ** value(a) : value(a));
+    else if (o.x_is_instant) clock.nearest(o.xlog ? 10 ** value(a) : value(a), axis);
     view.redraw();
   });
   root.addEventListener("dblclick", () => { zoom = null; view.redraw(); });

@@ -9,12 +9,13 @@
 // A module of windows exports `open( w )`, with
 //   w.body, w.tools      the elements it fills: the window, the right of its title
 //   w.options, w.settings, w.clock, w.view
-// and gives back { item( i ), draw( instant ), table? }. `item` is called once per item, before its data; `draw` after anything that
-// changed, at most once per frame. An item gives its data by `i.state( instant )`: { set, added }, or null when nothing is seen then.
+// and gives back { item( i ), draw( instant ) }. `item` is called once per item, before its data or with what it already has; `draw` after
+// anything that changed, at most once per frame. An item gives its data by `i.state( instant )`: { set, added }, or null when nothing is
+// seen then. An instant is a list, one number per axis of the view.
 
 const WORDS = {
-  en: { running: "running", quiet: "no news for", gone: "the server does not answer", again: "This page was written again.", reload: "Load it", play: "play" },
-  fr: { running: "en cours", quiet: "sans nouvelles depuis", gone: "le serveur ne répond plus", again: "Cette page a été réécrite.", reload: "La recharger", play: "dérouler" },
+  en: { running: "running", quiet: "no news for", gone: "the server does not answer", again: "This page was written again.", reload: "Load it", play: "play", large: "the whole page" },
+  fr: { running: "en cours", quiet: "sans nouvelles depuis", gone: "le serveur ne répond plus", again: "Cette page a été réécrite.", reload: "La recharger", play: "dérouler", large: "toute la page" },
 };
 
 const CSS = `
@@ -24,6 +25,7 @@ const CSS = `
 .sviz-grid{flex:1;min-height:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));grid-auto-rows:minmax(260px,1fr)}
 .sviz-window{box-sizing:border-box;min-width:0;display:flex;flex-direction:column;border:1px solid var(--sviz-line);border-radius:8px;background:var(--sviz-bg);color:var(--sviz-fg);
   font:13px/1.4 -apple-system,system-ui,sans-serif;position:relative}
+.sviz-window.large{position:fixed;inset:8px;z-index:8;height:auto} .sviz-large{margin-left:auto!important}
 .sviz-place{margin:1em 0}
 .sviz-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:6px 10px 2px}
 .sviz-title{font-weight:600;color:var(--sviz-strong)} .sviz-title:empty{display:none}
@@ -48,6 +50,22 @@ export const element = (tag, name, parent, text) => {
 };
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const short = v => String(+v.toPrecision(6));
+const TYPES = { f8: Float64Array, f4: Float32Array, f2: Uint16Array, i4: Int32Array, u2: Uint16Array, u1: Uint8Array }, KEPT = 400e6;      // ( bytes of arrays kept in memory )
+
+// the content of a file of `data/`, as the journal says it is written
+async function decoded(c, bytes) {
+  const T = TYPES[c.type];
+  if (c.pack) {                              // deflated, the first byte of every number, then the second…
+    const b = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()), k = T.BYTES_PER_ELEMENT, n = b.length / k, o = new Uint8Array(b.length);
+    for (let j = 0; j < k; j++) for (let i = 0; i < n; i++) o[i * k + j] = b[j * n + i];
+    bytes = o.buffer;
+  }
+  const a = new T(bytes);
+  if (!c.step) return { a, type: c.type, shape: c.shape };
+  const v = new Float32Array(a.length), d = c.step.length;
+  for (let i = 0; i < a.length; i++) v[i] = a[i] === 65535 ? NaN : c.lo[i % d] + c.step[i % d] * a[i];
+  return { a: v, type: "f4", shape: c.shape };
+}
 
 // ── 1. Column ────────────────────────────────────────────────────────────────
 
@@ -60,89 +78,135 @@ class Column {
 
 // ── 2. Clock, bar ────────────────────────────────────────────────────────────
 
-class Clock {
-  constructor() { this.instants = []; this.i = -1; this.following = true; this.changed = () => {}; }
-  get now() { return this.i < 0 ? null : this.instants[this.i]; }
+const before = (a, b) => { for (let k = 0; k < a.length; k++) { const x = a[k] ?? -Infinity, y = b[k] ?? -Infinity; if (x !== y) return x - y; } return 0; };
+
+class Clock {                                // `now`: one value per axis, null for an axis that has none yet
+  constructor(axes) { Object.assign(this, { axes, all: [], said: new Set(), now: axes.map(() => null), following: true, playing: -1, phase: 0, smooth: false, changed: () => {} }); }
+
   add(at) {                                  // while the last one is shown, a new one is shown as it comes
-    let k = this.instants.length;
-    while (k && this.instants[k - 1] >= at) k--;
-    if (this.instants[k] === at) return;
-    this.instants.splice(k, 0, at);
-    if (this.following) this.i = this.instants.length - 1; else if (k <= this.i) this.i++;
+    const key = at.join();
+    if (this.said.has(key)) return;
+    this.said.add(key); this.all.push(at); this.known = null;
+    if (this.following) this.now = this.last();
     this.changed();
   }
-  go(i) { this.i = Math.max(0, Math.min(this.instants.length - 1, i)); this.following = this.i === this.instants.length - 1; this.changed(); }
-  nearest(at) { let b = 0; this.instants.forEach((v, i) => { if (Math.abs(v - at) < Math.abs(this.instants[b] - at)) b = i; }); this.go(b); }
-}
+  // the values one can go to on the axis k: those said with the same values on the axes before it
+  choices(k, now = this.now) {
+    const key = k + ":" + now.slice(0, k).join(), known = this.known ??= new Map();
+    if (!known.has(key)) {
+      const on = all => [...new Set(all.map(a => a[k]).filter(v => v !== null))].sort((a, b) => a - b), here = on(this.all.filter(a => a.slice(0, k).every((v, j) => v === null || v === now[j])));
+      known.set(key, here.length ? here : on(this.all));
+    }
+    return known.get(key);
+  }
+  last() { const now = []; this.axes.forEach((_, k) => now.push(this.choices(k, now).at(-1) ?? null)); return now; }
+  index(k) { return this.choices(k).indexOf(this.now[k]); }
+  at(k, i) {                                 // the instant of this index on the axis k: on the next ones, the same value, or the nearest
+    const now = this.now.slice(), c = this.choices(k);
+    now[k] = c[Math.max(0, Math.min(c.length - 1, i))] ?? null;
+    for (let j = k + 1; j < now.length; j++) now[j] = near(this.choices(j, now), now[j]);
+    return now;
+  }
+  go(k, i) { this.phase = 0; this.now = this.at(k, i); this.following = !before(this.now, this.last()); this.changed(); }
+  nearest(value, k = this.axes.length - 1) { const c = this.choices(k); if (c.length) this.go(k, c.indexOf(near(c, value))); }
 
-function bar(clock, view, parent) {
-  const box = element("div", "sviz-bar", parent), play = element("button", "", box), slider = element("input", "", box), label = element("output", "", box);
-  let timer = null;
-  Object.assign(slider, { type: "range", min: 0, step: 1 }); slider.setAttribute("aria-label", view.pin.instant || "instant");
-  box.style.display = "none"; play.setAttribute("aria-label", view.words.play);
-  const stop = () => { clearInterval(timer); timer = null; show(); };
+  // what comes after `now` on the axis that is played, else on the last one; null at its end
+  get next() { const k = this.playing < 0 ? this.axes.length - 1 : this.playing, i = this.index(k); return i + 1 < this.choices(k).length ? this.at(k, i + 1) : null; }
+}
+const near = (values, v) => values.reduce((b, x) => v !== null && b !== null && Math.abs(x - v) < Math.abs(b - v) ? x : b, values.at(v === null ? -1 : 0) ?? null);
+
+function bar(clock, view, parent) {          // one row per axis
+  const rows = clock.axes.map((name, k) => {
+    const box = element("div", "sviz-bar", parent), play = element("button", "", box), slider = element("input", "", box), label = element("output", "", box);
+    Object.assign(slider, { type: "range", min: 0, step: 1 }); slider.setAttribute("aria-label", name || "instant"); play.setAttribute("aria-label", view.words.play);
+    box.style.display = "none";
+    slider.oninput = () => { clock.playing = -1; clock.go(k, +slider.value); };
+    play.onclick = () => toggle(k);
+    return { box, play, slider, label, name };
+  });
   const show = () => {
-    if (clock.instants.length > 1) box.style.display = "";
-    slider.max = clock.instants.length - 1; slider.value = clock.i; play.textContent = timer ? "❚❚" : "▶";
-    label.textContent = `${view.pin.instant} ${clock.now === null ? "" : short(clock.now)}`.trim();
+    rows.forEach((r, k) => {
+      const c = clock.choices(k), v = clock.now[k];
+      if (c.length > 1) r.box.style.display = "";
+      r.slider.max = c.length - 1; r.slider.value = clock.index(k); r.play.textContent = clock.playing === k ? "❚❚" : "▶"; r.label.textContent = `${r.name} ${v === null ? "" : short(v)}`.trim();
+    });
     view.redraw();
   };
-  slider.oninput = () => { if (timer) stop(); clock.go(+slider.value); };
-  play.onclick = () => {
-    if (timer) return stop();
-    if (clock.i === clock.instants.length - 1) clock.go(0);
-    const n = clock.instants.length;         // all the instants in six seconds, never slower than three per second
-    timer = setInterval(() => { clock.go(clock.i + 1); if (clock.i === clock.instants.length - 1) stop(); }, Math.max(40, Math.min(330, 6000 / n)));
-    show();
+  const toggle = k => {
+    const n = clock.choices(k).length;
+    if (clock.playing >= 0 || n < 2) { clock.playing = -1; clock.phase = 0; return show(); }
+    if (clock.index(k) === n - 1) clock.go(k, 0);
+    clock.playing = k; show();
+    const rate = view.pin.fps || Math.max(3, Math.min(25, n / 6));     // all the instants in six seconds, never slower than three per second
+    let then = performance.now(), phase = 0;
+    requestAnimationFrame(function turn(now) {
+      if (clock.playing !== k) return;
+      if (!view.missing) phase += Math.min(1, (now - then) / 1000 * rate); then = now;      // an instant that is on its way is waited for
+      if (phase >= 1) {
+        const i = clock.index(k) + 1; phase = 0;
+        if (i >= clock.choices(k).length - 1) clock.playing = -1;
+        clock.go(k, i);
+      } else if (clock.smooth) { clock.phase = phase; view.redraw(); }
+      requestAnimationFrame(turn);
+    });
   };
-  clock.changed = show;
+  clock.changed = show; clock.toggle = (k = clock.axes.length - 1) => toggle(k);
 }
 
 // ── 3. Item, Frame ───────────────────────────────────────────────────────────
 
-class Item {
-  constructor(line) { const { id, item, of, name, ...options } = line; Object.assign(this, { id, kind: item, name, options, states: [] }); }
+class Item {                                 // a state is seen from its instant on, until the next: the last one that is not after `now`, on any axis
+  constructor(line) { const { id, item, of, name, ...options } = line; Object.assign(this, { id, kind: item, name, options, states: [], frames: [] }); }
   take(line) {
     if ("set" in line) {
-      const s = { at: "at" in line ? line.at : null, set: line.set, added: [] }, k = this.states.findIndex(o => o.at === s.at);
-      if (k >= 0) this.states[k] = s; else { this.states.push(s); this.states.sort((a, b) => (a.at ?? -Infinity) - (b.at ?? -Infinity)); }
+      const s = { at: "at" in line ? [line.at].flat() : [], set: line.set, added: [] }; let k = this.states.length;
+      while (k && earlier(this.states[k - 1], s) > 0) k--;
+      this.states.splice(k && !earlier(this.states[k - 1], s) ? k - 1 : k, k && !earlier(this.states[k - 1], s) ? 1 : 0, s);
       this.last = s;
     } else {
-      if (!this.last) this.states.push(this.last = { at: null, set: null, added: [] });
+      if (!this.last) this.states.push(this.last = { at: [], set: null, added: [] });
       this.last.added.push(line.add);
     }
   }
-  state(now) { let s = null; for (const o of this.states) if (o.at === null || (now !== null && o.at <= now)) s = o; return s; }
+  state(now) {
+    for (let i = this.states.length - 1; i >= 0; i--) if (this.states[i].at.every((v, k) => v === null || (now[k] !== null && v <= now[k]))) return this.states[i];
+    return null;
+  }
 }
+const earlier = (a, b) => a.at.length && b.at.length ? before(a.at, b.at) : a.at.length - b.at.length;       // ( the one of always is the first )
 
 class Frame {                                // a window: its title, its tools, what its module draws
   constructor(view, line) {
     const { id, window: kind, title, ...options } = line;
-    Object.assign(this, { view, kind, options, items: [], module: null });
+    Object.assign(this, { id, view, kind, options, items: [], module: null });
     const place = view.pin.embedded ? document.querySelector(`.sviz-place[data-window="${id}"]`) : view.grid;
     if (!place) { console.warn(`sviz: no place in the page for the window ${id} ( ${title} )`); return; }
     this.box = element("section", "sviz-window", place);
     const head = element("div", "sviz-head", this.box);
     view.write(element("span", "sviz-title", head), title);
     this.news = element("span", "sviz-news", head); this.tools = element("div", "sviz-tools", head); this.body = element("div", "sviz-body", this.box);
+    if (kind !== "chart" || !view.pin.embedded) {
+      const large = element("button", "sviz-large", head, "⤢"); large.title = view.words.large; large.type = "button";
+      large.onclick = () => { large.setAttribute("aria-pressed", this.box.classList.toggle("large")); view.redraw(); };
+    }
     this.settings = { ...view.pin.profile[view.pin.kinds[kind]] };
-    if (view.clock) this.clock = view.clock; else bar(this.clock = new Clock(), view, this.box);
+    if (view.clock) this.clock = view.clock; else bar(this.clock = new Clock(view.pin.axes), view, this.box);
     view.load(view.pin.kinds[kind]).then(m => { this.module = m.open(this); this.items.forEach(i => this.module.item(i)); view.redraw(); })
       .catch(e => { console.error(e); this.body.textContent = ""; element("pre", "sviz-said", this.body, e.message); });
   }
-  item(line) { const i = new Item(line); this.items.push(i); if (this.module) this.module.item(i); return i; }
-  draw() { if (this.module) this.module.draw(this.clock.now); }
+  show(i) { this.items.push(i); i.frames.push(this); if (this.clock) for (const s of i.states) if (s.at.length) this.clock.add(s.at); if (this.module) this.module.item(i); }
+  draw() { if (this.module) try { this.module.draw(this.clock.now); } catch (e) { console.error(e); } }
 }
 
 // ── 4. View ──────────────────────────────────────────────────────────────────
 
 class View {
   constructor(pin, load) {
-    Object.assign(this, { pin, load, words: WORDS[pin.lang] || WORDS.en, lang: WORDS[pin.lang] ? pin.lang : "en", frames: new Map(), items: new Map(), files: new Map(), waiting: false });
+    Object.assign(this, { pin, load, words: WORDS[pin.lang] || WORDS.en, lang: WORDS[pin.lang] ? pin.lang : "en", frames: new Map(), items: new Map(), files: new Map(), lists: new WeakMap(), bytes: 0, turn: 0, missing: 0, waiting: false });
     element("style", "", document.head, CSS);
     if (pin.embedded) return;                // each window has its own instants there, the whole page has the same here
     const page = element("div", "sviz-page", document.body);
-    this.grid = element("div", "sviz-grid", page); bar(this.clock = new Clock(), this, page);
+    this.grid = element("div", "sviz-grid", page); bar(this.clock = new Clock(pin.axes), this, page);
   }
 
   column() { return new Column(); }
@@ -155,29 +219,44 @@ class View {
     return e;
   }
 
-  // the numbers of one column, [ … ] or { file, type, shape }: null until they are there, and then everything is drawn again
-  numbers(c) {
-    if (Array.isArray(c)) return Float64Array.from(c, v => v === null ? NaN : v);
-    if (!this.files.has(c.file)) {
-      this.files.set(c.file, null);
-      fetch(c.file).then(r => { if (!r.ok) throw new Error(`${c.file}: HTTP ${r.status}`); return r.arrayBuffer(); })
-        .then(b => { this.files.set(c.file, new { f8: Float64Array, f4: Float32Array }[c.type](b)); this.redraw(); })
-        .catch(e => { console.error(e); setTimeout(() => { this.files.delete(c.file); this.redraw(); }, 2000); });
+  // the array that the journal says, itself or the file it is in: { a, type, shape }, or null until it is there, and then everything is
+  // drawn again. Those not asked for since the longest time are forgotten first. `early`: it is for later, nobody waits for it
+  array(c, early = false) {
+    if (Array.isArray(c)) {
+      if (!this.lists.has(c)) {
+        const shape = []; for (let v = c; Array.isArray(v); v = v[0]) shape.push(v.length);
+        this.lists.set(c, { a: Float64Array.from(c.flat(Infinity), v => v === null ? NaN : v), type: "f8", shape });
+      }
+      return this.lists.get(c);
     }
-    return this.files.get(c.file);
+    let f = this.files.get(c.file);
+    if (!f) {
+      this.files.set(c.file, f = { data: null, bytes: 0 });
+      fetch(c.file).then(r => { if (!r.ok) throw new Error(`${c.file}: HTTP ${r.status}`); return r.arrayBuffer(); }).then(b => decoded(c, b))
+        .then(data => { f.data = data; this.bytes += f.bytes = data.a.byteLength; this.redraw(); })
+        .catch(e => { console.error(e); setTimeout(() => { this.files.delete(c.file); this.redraw(); }, 2000); });
+    } else { this.files.delete(c.file); this.files.set(c.file, f); }
+    f.turn = this.turn;
+    if (!f.data && !early) this.missing++;
+    return f.data;
   }
-  forget(c) { if (c.file) this.files.delete(c.file); }
+  numbers(c) { const d = this.array(c); return d && d.a; }                // one column: its numbers alone
+  forget(c) { const f = c.file && this.files.get(c.file); if (f) { this.bytes -= f.bytes; this.files.delete(c.file); } }
 
   redraw() {
     if (this.waiting) return;
     this.waiting = true;
-    requestAnimationFrame(() => { this.waiting = false; for (const f of this.frames.values()) f.draw(); });
+    requestAnimationFrame(() => {
+      this.waiting = false; this.missing = 0; this.turn++;
+      for (const f of this.frames.values()) f.draw();
+      for (const [file, f] of this.files) { if (this.bytes < KEPT) break; if (f.data && f.turn < this.turn - 2) { this.bytes -= f.bytes; this.files.delete(file); } }
+    });
   }
 
   take(line) {
-    if (line.window) this.frames.set(line.id, new Frame(this, line));
-    else if (line.item) { const f = this.frames.get(line.of), i = f.item(line); i.frame = f; this.items.set(line.id, i); }
-    else if (line.to) { const i = this.items.get(line.to); i.take(line); if ("at" in line && i.frame.clock) i.frame.clock.add(line.at); }
+    if (line.window) { const f = new Frame(this, line); this.frames.set(line.id, f); for (const i of line.items || []) f.show(this.items.get(i)); }
+    else if (line.item) { const i = new Item(line); this.items.set(line.id, i); this.frames.get(line.of).show(i); }
+    else if (line.to) { const i = this.items.get(line.to); i.take(line); if ("at" in line) for (const clock of new Set(i.frames.map(f => f.clock))) clock?.add([line.at].flat()); }
   }
 
   say(text, live) { for (const f of this.frames.values()) if (f.news && f.news.textContent !== text) { f.news.textContent = text; f.news.classList.toggle("live", !!live); } }

@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+from .Cells import Cells
+from .Cloud import Cloud
+from .Edges import Edges
+from .Faces import Faces
+from .Image import Image
+from .Volume import Volume
+from .Window import Window
+
+SHOWN   = ( "spheres", "cut", "through" )
+SOURCES = ( "cloud", "volume", "difference" )
+
+
+class Scene( Window ):
+    """Points, images, edges, faces, cells and volumes, in 2D or in 3D: what is put in it says which.
+
+    items    items of other scenes of the view, seen here too
+    camera   another scene, whose point of view and cut are shared by this one; or where to start from: a dict with any of `toward` ( the
+             direction one looks in ), `up`, `target`, `distance`, `parallel` ( True: no perspective )
+    cut      3D: a corner taken away when the page opens, to see inside. True: from the middle; [ x, y, z ]: from there
+    octant   the sides of the corner taken away, one sign per axis: "+++" is x, y and z above `cut`
+    show     the balls of a cloud that has a density, and the volumes: "spheres", on the faces of the "cut" ( in 2D, in the plane ), or summed along
+             the lines of sight, "through"
+    source   what is summed when there are both: "cloud", "volume" or their "difference"
+    top      the value of the brightest colour of these sums; by default the largest one of the volume, or what 99 % of the
+             picture seen first is below
+    smooth   between two instants played one after the other, the points go from one place to the next ( when there are as many )
+    background   a color of CSS
+    height   in pixels; else what the page gives
+    """
+    kind = "scene"
+
+    def __init__( self, view, title = "", *, items = (), camera = None, cut = None, octant = "+++", show = "spheres", source = None, top = None,
+                  smooth = False, background = None, height = None ):
+        if show not in SHOWN or source not in ( None, *SOURCES ):
+            raise ValueError( f"show: one of { SHOWN }; source: one of { SOURCES }" )
+        if len( octant ) != 3 or set( octant ) - set( "+-" ):
+            raise ValueError( f'octant: three signs are expected, like "+-+", not { octant!r}' )
+        if isinstance( camera, Scene ):
+            camera = camera.id
+        elif camera is not None:
+            unknown = set( camera ) - { "toward", "up", "target", "distance", "parallel" }
+            if unknown:
+                raise ValueError( f"camera: { sorted( unknown ) } is not known" )
+            camera = { k: [ float( c ) for c in v ] if hasattr( v, "__len__" ) else v if isinstance( v, bool ) else float( v ) for k, v in camera.items() }
+        super().__init__( view, title, items = [ i.id for i in items ] or None, camera = camera,
+            cut = cut if cut is None or isinstance( cut, bool ) else [ float( c ) for c in cut ], octant = None if octant == "+++" else octant,
+            show = None if show == "spheres" else show, source = source, top = None if top is None else float( top ), smooth = smooth,
+            background = background, height = height )
+
+    def cloud( self, name = "", **options ) -> Cloud:
+        """points, discs or balls: see `Cloud`"""
+        return Cloud( self, name, **options )
+
+    def image( self, name = "", **options ) -> Image:
+        return Image( self, name, **options )
+
+    def edges( self, name = "", **options ) -> Edges:
+        return Edges( self, name, **options )
+
+    def faces( self, name = "", **options ) -> Faces:
+        return Faces( self, name, **options )
+
+    def cells( self, name = "", **options ) -> Cells:
+        return Cells( self, name, **options )
+
+    def volume( self, name = "", **options ) -> Volume:
+        return Volume( self, name, **options )

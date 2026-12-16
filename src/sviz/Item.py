@@ -21,6 +21,4 @@ class Item:
         if at is None:
             self.view._say( to = self.id, set = value )
         else:
-            if isinstance( at, dict ):
-                raise NotImplementedError( "an instant on several axes is not there yet: give `at` one number" )
-            self.view._say( to = self.id, set = value, at = float( at ) )
+            self.view._say( to = self.id, set = value, at = self.view._instant( at ) )

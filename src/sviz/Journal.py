@@ -10,6 +10,7 @@ import weakref
 from array import array
 from pathlib import Path
 
+from . import arrays
 from .columns import INLINE, TYPES, little_endian, number
 
 NAME    = "view.jsonl"
@@ -20,8 +21,9 @@ class Journal:
     """Opened on a directory, it takes the place of the one that was there, and removes the data files that one named; nothing else
     of the directory is touched."""
 
-    def __init__( self, directory ):
+    def __init__( self, directory, followed = None ):
         self.directory = Path( directory )
+        self.followed  = followed                         # told after each line, and at the end: see `Followed`
         self.id        = uuid.uuid4().hex[ :12 ]          # said in the page too: a page never reads the journal of another
         self.nb_files  = 0
         self.lock      = threading.Lock()
@@ -33,7 +35,7 @@ class Journal:
                 f.unlink()
 
         self.file   = open( self.directory / NAME, "a", encoding = "utf-8" )
-        self._close = weakref.finalize( self, _end, self.file, os.getpid() )      # at the latest when the program ends
+        self._close = weakref.finalize( self, _end, self.file, os.getpid(), followed )      # at the latest when the program ends
         self.say( sviz = 1, id = self.id )
 
     def say( self, **line ):
@@ -44,24 +46,42 @@ class Journal:
         with self.lock:
             self.file.write( text )
             self.file.flush()
+        if self.followed:
+            self.followed.grown()
 
     def numbers( self, values: array ):
         """`values` as a line can say them: themselves, or the file they were put in ( written before the line that names it )"""
         if len( values ) <= INLINE:
             return [ number( v ) for v in values ]
+        return { "file": self._file( little_endian( values ) ), "type": TYPES[ values.typecode ], "shape": [ len( values ) ] }
+
+    def array( self, a, pack = False, compact = False ):
+        """the same for an array of numpy, of any shape. `pack`: its file is deflated; `compact`: and real numbers are codes on two bytes"""
+        if a.size <= arrays.INLINE:
+            return arrays.listed( a )
+        line = { "shape": list( a.shape ) }
+        if compact and a.dtype.str[ 1: ] == "f4" and a.ndim <= 2:
+            a, line[ "lo" ], line[ "step" ] = arrays.codes( a )
+        if pack or compact:
+            line[ "pack" ] = True
+        return { "file": self._file( arrays.packed( a ) if "pack" in line else arrays.little_endian( a ) ), "type": a.dtype.str[ 1: ], **line }
+
+    def _file( self, content: bytes ) -> str:
         with self.lock:
             self.nb_files += 1
             name = f"data/{ self.nb_files:06d}.bin"
-        ( self.directory / name ).write_bytes( little_endian( values ) )
-        return { "file": name, "type": TYPES[ values.typecode ], "shape": [ len( values ) ] }
+        ( self.directory / name ).write_bytes( content )
+        return name
 
     def close( self ):
         """nothing more will come: the pages stop asking"""
         self._close()
 
 
-def _end( file, pid ):
+def _end( file, pid, followed ):
     if os.getpid() != pid:          # a forked child: the journal is its parent's
         return
     file.write( '{"end":true}\n' )
     file.close()
+    if followed:
+        followed.ended()

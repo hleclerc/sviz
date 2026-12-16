@@ -10,7 +10,8 @@ class Chart( Window ):
     log, xlog       the scale one starts with, for y and for x ( the page has a button for y )
     xlabel, ylabel  what the axes are; `\\( … \\)` is a formula there, as in every title and name
     height          in pixels; else what the page gives
-    x_is_instant    x is what `at` says elsewhere in the view: the instant shown is marked, and a click goes to another
+    x_is_instant    x is what `at` says elsewhere in the view: the instant shown is marked, and a click goes to another. The name of an axis when the
+                    view has several; True is the last one
     """
     kind = "chart"
 

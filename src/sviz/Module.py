@@ -8,14 +8,15 @@ from pathlib import Path
 
 
 class Module:
-    """One JavaScript file, complete in itself ( it imports nothing ), which draws the windows of some `kinds`.
+    """One JavaScript file, complete in itself ( it imports nothing ), which draws the windows of some `kinds`. Its source may be cut
+    in several files, put one after the other: `path` is then their directory, and their names give the order.
 
     Its name in a view holds the beginning of its fingerprint, so that two versions live side by side, and the page gives the whole
     fingerprint to the browser, which refuses any other content, wherever it comes from."""
 
     def __init__( self, name: str, path, kinds = () ):
         self.name, self.path, self.kinds = name, Path( path ), tuple( kinds )
-        self.code      = self.path.read_bytes()
+        self.code      = b"\n".join( f.read_bytes() for f in sorted( self.path.glob( "*.js" ) ) ) if self.path.is_dir() else self.path.read_bytes()
         digest         = hashlib.sha256( self.code ).digest()
         self.file      = f"{ name }-{ digest.hex()[ :12 ] }.js"
         self.integrity = "sha256-" + base64.b64encode( digest ).decode()
@@ -57,3 +58,4 @@ modules = Modules()
 modules.add( "core" , WEB / "modules/core.js" )
 modules.add( "math" , WEB / "modules/math.js" )
 modules.add( "chart", WEB / "modules/chart.js", kinds = [ "chart" ] )
+modules.add( "scene", WEB / "modules/scene"   , kinds = [ "scene" ] )

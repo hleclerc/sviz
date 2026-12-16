@@ -6,8 +6,10 @@ import re
 from pathlib import Path
 
 from .Chart import Chart
+from .Followed import Followed
 from .Journal import Journal
 from .Module import WEB, modules
+from .Scene import Scene
 
 PROFILES = {
     "report": { "chart": { }, "math": { } },
@@ -28,7 +30,11 @@ class View:
                   ( `{ "chart": { "height": 240 } }` ). The others are loaded when something needs them.
     modules_from  addresses ( a list ) where the page takes the modules, instead of a copy in the view: the first that gives the file
                   with the right fingerprint. `sviz.View.copy_modules( DIR )` fills such a place.
-    instant       what `at` counts ( "pass", "time" ), written beside the slider
+    instant       what `at` counts ( "pass", "time" ), written beside the slider; several names for an instant on several axes, the
+                  one that runs fastest the last: `instant = ( "mass", "iteration" )`, then `at = ( 0.1, 30 )`, or `at = { "mass": 0.1 }` for
+                  what does not depend on the other
+    fps           instants per second when they are played; by default all of them in six seconds
+    compact       the arrays of the scenes take less room: deflated, and real numbers on two bytes between their extremes
     lang          the language of the few words of the page: "en" or "fr"
     embedded      the page is written by someone else: no index.html here. `Window.place()` says where a window goes, and `head()` what
                   that page needs.
@@ -36,11 +42,14 @@ class View:
 
     PROFILES = PROFILES
 
-    def __init__( self, path, title: str | None = None, *, profile = (), modules_from = None, instant = "", lang = "en", embedded = False ):
+    def __init__( self, path, title: str | None = None, *, profile = (), modules_from = None, instant = "", fps = None, compact = False,
+                  lang = "en", embedded = False ):
         self.path      = Path( path )
         self.title     = self.path.stem if title is None else title
         self.profile   = _profile( profile )
-        self.instant   = instant
+        self.axes      = ( instant, ) if isinstance( instant, str ) else tuple( instant )
+        self.fps       = fps
+        self.compact   = compact
         self.lang      = lang
         self.embedded  = embedded
         self.places    = list( modules_from ) if modules_from else None
@@ -58,7 +67,7 @@ class View:
         for name in ( "core", *self.profile ):
             self._need( name )
         if not embedded:
-            self.journal = Journal( self.path )
+            self.journal = self._new_journal()
             page = ( WEB / "index.html" ).read_text( encoding = "utf-8" )
             page = page.replace( "@LANG@", html.escape( lang, True ) ).replace( "@TITLE@", html.escape( self.title ) ).replace( "@HEAD@", self.head() )
             ( self.path / "index.html" ).write_text( page, encoding = "utf-8" )
@@ -68,6 +77,10 @@ class View:
     def chart( self, title = "", **options ) -> Chart:
         """A window of curves and measures: see `Chart` for the options"""
         return Chart( self, title, **options )
+
+    def scene( self, title = "", **options ) -> Scene:
+        """A window of points, images, faces, cells and volumes, in 2D or in 3D: see `Scene` for the options"""
+        return Scene( self, title, **options )
 
     def close( self ):
         """Nothing more will come. Done by itself when the program ends, or at the end of a `with`"""
@@ -95,7 +108,8 @@ class View:
             "id"      : self.journal.id if self.journal else None,
             "embedded": self.embedded,
             "lang"    : self.lang,
-            "instant" : self.instant,
+            "axes"    : self.axes,
+            "fps"     : self.fps,
             "from"    : self.places or [ "modules/" ],
             "modules" : { m.name: m.pin() for m in self.modules.values() },
             "kinds"   : self.kinds,
@@ -114,11 +128,31 @@ class View:
 
     def _say( self, **line ):
         if self.journal is None:
-            self.journal = Journal( self.path )
+            self.journal = self._new_journal()
         self.journal.say( **line )
+
+    def _new_journal( self ):
+        return Journal( self.path, Followed.by_errand( self.path, self.title, page = not self.embedded ) )
+
+    def _instant( self, at ):
+        """an instant as the journal says it: a number, or one per axis, null where it does not matter"""
+        if len( self.axes ) == 1 and not isinstance( at, dict ):
+            return float( at )
+        if isinstance( at, dict ):
+            unknown = [ a for a in at if a not in self.axes ]
+            if unknown or not at:
+                raise ValueError( f"unknown axes in the instant { at }: { unknown } ( those of this view: { list( self.axes ) } )" )
+            at = [ None if at.get( a ) is None else float( at[ a ] ) for a in self.axes ]
+            return at if len( at ) > 1 else at[ 0 ]
+        if isinstance( at, ( int, float ) ) or len( at ) != len( self.axes ):
+            raise ValueError( f"an instant of this view has { len( self.axes ) } values, { list( self.axes ) }, not { at }" )
+        return [ float( a ) for a in at ]
 
     def _numbers( self, values ):
         return self.journal.numbers( values )
+
+    def _array( self, a, exact = False ):
+        return self.journal.array( a, pack = self.compact, compact = self.compact and not exact )
 
     def _new_window( self, kind, title, options ) -> int:
         if kind not in self.kinds:
@@ -135,7 +169,7 @@ class View:
         if any( "\\(" in t or "$$" in t for t in texts ):
             self._need( "math" )
         self.nb_ids += 1
-        self._say( id = self.nb_ids, **line, **{ k: v for k, v in options.items() if v not in ( None, False, "" ) } )
+        self._say( id = self.nb_ids, **line, **{ k: v for k, v in options.items() if not ( v is None or v is False or v == "" ) } )
         return self.nb_ids
 
     def _need( self, name ):
