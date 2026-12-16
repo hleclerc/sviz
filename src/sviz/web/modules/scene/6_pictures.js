@@ -11,11 +11,11 @@ RAMPS.onDark = RAMPS.viridis.slice(3); RAMPS.onLight = RAMPS.viridis.slice(0, 9)
 function rampAt(name, t) { const r = RAMPS[name], x = Math.max(0, Math.min(1, t)) * (r.length - 1), i = Math.min(r.length - 2, Math.floor(x)); return r[i].map((v, k) => v + (x - i) * (r[i + 1][k] - v)); }
 const rampStyle = name => `linear-gradient(90deg,${RAMPS[name].map(c => `rgb(${c.map(v => Math.round(255 * v)).join()})`).join()})`;
 
-// a colour of CSS, as four numbers between 0 and 1
+// a colour of CSS, as four numbers between 0 and 1: said to an element of the page, which knows its variables and its theme, then drawn on a pixel
 const sample = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
 function colourOf(css, place) {
-  const named = /^var\((--[\w-]+)\)$/.exec(css); if (named) css = getComputedStyle(place).getPropertyValue(named[1]).trim();
-  sample.clearRect(0, 0, 1, 1); sample.fillStyle = "#888"; sample.fillStyle = css; sample.fillRect(0, 0, 1, 1);
+  const e = document.createElement("i"); e.style.color = "#888"; e.style.color = css; place.append(e); const said = getComputedStyle(e).color; e.remove();
+  sample.clearRect(0, 0, 1, 1); sample.fillStyle = said; sample.fillRect(0, 0, 1, 1);
   return [...sample.getImageData(0, 0, 1, 1).data].map(v => v / 255);
 }
 

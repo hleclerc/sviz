@@ -15,6 +15,8 @@ PROFILES = {
     "report": { "chart": { }, "math": { } },
 }
 
+THEMES = ( "dark", "light", "auto" )
+
 OF_MODULE = re.compile( r"[a-z][a-z0-9_]*-[0-9a-f]{12}\.js" )
 
 
@@ -35,6 +37,11 @@ class View:
                   what does not depend on the other
     fps           instants per second when they are played; by default all of them in six seconds
     compact       the arrays of the scenes take less room: deflated, and real numbers on two bytes between their extremes
+    one_file      the arrays one after the other in one file of `data/` rather than in one each: for a view that is published, or kept with sources.
+                  The page asks for the parts it needs; a server that does not know how to give a part gives it whole
+    theme         "dark", "light", or "auto": that of the page it is shown in, else of the system. `?theme=` in the address says otherwise. A colour may
+                  be one for each: `light-dark( #222, #ddd )`
+    playable      False: no button to play the instants; or one value per axis
     layout        where the windows are at the start, as rows of titles: `[ [ "Balls", "Object" ], "Loss" ]`; those that are not named come below. One then
                   moves them by their titles, and the browser keeps what was done. `False`: a plain grid, nothing moves
     lang          the language of the few words of the page: "en" or "fr"
@@ -45,13 +52,18 @@ class View:
     PROFILES = PROFILES
 
     def __init__( self, path, title: str | None = None, *, profile = (), modules_from = None, instant = "", fps = None, compact = False,
-                  lang = "en", embedded = False, layout = None ):
+                  lang = "en", embedded = False, layout = None, one_file = False, theme = "dark", playable = True ):
+        if theme not in THEMES:
+            raise ValueError( f"theme: one of { THEMES } is expected, not { theme!r}" )
         self.path      = Path( path )
         self.title     = self.path.stem if title is None else title
         self.profile   = _profile( profile )
         self.axes      = ( instant, ) if isinstance( instant, str ) else tuple( instant )
         self.fps       = fps
         self.compact   = compact
+        self.one_file  = one_file
+        self.theme     = theme
+        self.playable  = [ bool( p ) for p in playable ] if isinstance( playable, ( tuple, list ) ) else [ bool( playable ) ] * len( self.axes )
         self.lang      = lang
         self.embedded  = embedded
         self.places    = list( modules_from ) if modules_from else None
@@ -74,7 +86,7 @@ class View:
         if not embedded:
             self.journal = self._new_journal()
             page = ( WEB / "index.html" ).read_text( encoding = "utf-8" )
-            page = page.replace( "@LANG@", html.escape( lang, True ) ).replace( "@TITLE@", html.escape( self.title ) ).replace( "@HEAD@", self.head() )
+            page = page.replace( "@LANG@", html.escape( lang, True ) ).replace( "@THEME@", "light" if theme == "light" else "dark" ).replace( "@TITLE@", html.escape( self.title ) ).replace( "@HEAD@", self.head() )
             ( self.path / "index.html" ).write_text( page, encoding = "utf-8" )
 
     # ── what one puts in it ──────────────────────────────────────────────────
@@ -115,6 +127,8 @@ class View:
             "lang"    : self.lang,
             "axes"    : self.axes,
             "fps"     : self.fps,
+            "playable": self.playable,
+            "theme"   : self.theme,
             "from"    : self.places or [ "modules/" ],
             "modules" : { m.name: m.pin() for m in self.modules.values() },
             "kinds"   : self.kinds,
@@ -137,7 +151,7 @@ class View:
         self.journal.say( **line )
 
     def _new_journal( self ):
-        return Journal( self.path, Followed.by_errand( self.path, self.title, page = not self.embedded ) )
+        return Journal( self.path, Followed.by_errand( self.path, self.title, page = not self.embedded ), self.one_file )
 
     def _instant( self, at ):
         """an instant as the journal says it: a number, or one per axis, null where it does not matter"""

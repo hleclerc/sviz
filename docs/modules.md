@@ -4,8 +4,8 @@ A module is one JavaScript file, complete in itself: it imports nothing. `core` 
 
 | module | size | loaded when |
 |---|---|---|
-| `core` | 36 kB | always |
-| `desk` | 12 kB | the view has its own page: tiles, floating windows |
+| `core` | 40 kB | always |
+| `desk` | 16 kB | the view has its own page: tiles, floating windows |
 | `export` | 12 kB | a panel is opened: PNG, GIF, WebM |
 | `chart` | 25 kB | a chart appears |
 | `scene` | 103 kB | a scene appears: points, images, faces, cells, volumes |
@@ -49,4 +49,5 @@ export const start = (view, settings) => { };      // optional: called when a pr
 
 Large arrays go through `view.array( a )`, `{ a, type, shape }`, or `view.numbers( column )` for the numbers alone: both give `null` until they are there, and then have everything drawn again.
 
-Colours are the variables `--sviz-…` of the page ( `core.js` gives the default ones ).
+Colours are the variables `--sviz-…` of the page ( `core.js` gives the default ones, for a light and a dark page ); `view.theme` is `light` or `dark`, and all is drawn again when it changes. An item's
+colour may be `light-dark( #a33, #f88 )`.

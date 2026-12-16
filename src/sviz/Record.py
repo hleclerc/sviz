@@ -53,7 +53,9 @@ class Record:
         import numpy as np
         if not isinstance( said, dict ):
             return np.array( said, "f8" )                    # ( null is nan )
-        raw, kind = ( self.path / said[ "file" ] ).read_bytes(), np.dtype( "<" + said[ "type" ] )
+        with open( self.path / said[ "file" ], "rb" ) as f:
+            f.seek( said.get( "from", 0 ) )
+            raw, kind = f.read( said.get( "bytes", -1 ) ), np.dtype( "<" + said[ "type" ] )
         if said.get( "pack" ):
             raw = np.frombuffer( zlib.decompress( raw ), np.uint8 ).reshape( kind.itemsize, -1 ).T.tobytes()
         a = np.frombuffer( raw, kind ).reshape( said[ "shape" ] )

@@ -25,6 +25,9 @@ class Scene( Window ):
     source   what is summed when there are both: "cloud", "volume" or their "difference"
     top      the value of the brightest colour of these sums; by default the largest one of the volume, or what 99 % of the
              picture seen first is below
+    rims     the outline of each ball, over these sums
+    opacity  what the opacities of the faces and of the cells are multiplied by when the page opens
+    by_depth 3D: the points are coloured by how far they are, warm in front and cool behind, which is how a lone cloud is read
     smooth   between two instants played one after the other, the points go from one place to the next ( when there are as many )
     background   a color of CSS
     height   in pixels; else what the page gives
@@ -32,7 +35,7 @@ class Scene( Window ):
     kind = "scene"
 
     def __init__( self, view, title = "", *, items = (), camera = None, cut = None, octant = "+++", show = "spheres", source = None, top = None,
-                  smooth = False, background = None, height = None ):
+                  rims = False, opacity = 1.0, by_depth = False, smooth = False, background = None, height = None, **of_window ):
         if show not in SHOWN or source not in ( None, *SOURCES ):
             raise ValueError( f"show: one of { SHOWN }; source: one of { SOURCES }" )
         if len( octant ) != 3 or set( octant ) - set( "+-" ):
@@ -47,7 +50,11 @@ class Scene( Window ):
         super().__init__( view, title, items = [ i.id for i in items ] or None, camera = camera,
             cut = cut if cut is None or isinstance( cut, bool ) else [ float( c ) for c in cut ], octant = None if octant == "+++" else octant, uncut = cut is False and isinstance( camera, int ),
             show = None if show == "spheres" else show, source = source, top = None if top is None else float( top ), smooth = smooth,
-            background = background, height = height )
+            rims = rims, opacity = None if opacity == 1 else float( opacity ), by_depth = by_depth, background = background, height = height, **of_window )
+
+    def show( self, item ):
+        """an item of another scene of the view, seen here too from now on"""
+        self.view._say( show = item.id, **{ "in": self.id } )
 
     def cloud( self, name = "", **options ) -> Cloud:
         """points, discs or balls: see `Cloud`"""

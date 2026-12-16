@@ -179,7 +179,7 @@ def test_the_wheel_is_for_the_page_until_the_switch_is_on( tmp_path, browser, se
     inside( NAV + "[ 1 ].click()" )                                                     # one switch for the page
     assert inside( WHEEL + "( {} )" ) and inside( WHEEL + "( { ctrlKey: true } )" )
     inside( NAV + "[ 0 ].click()" ); assert not inside( WHEEL + "( {} )" )
-    inside( "document.querySelector( '.sviz-set' ).click()" ); inside( "[ ...document.querySelectorAll( '.sviz-panel button' ) ].find( b => b.textContent.startsWith( '⤢' ) ).click()" ); assert inside( WHEEL + "( {} )" )      # it fills the page
+    inside( "document.querySelector( '.sviz-set' ).click()" ); inside( "document.querySelector( '[data-tool=large]' ).click()" ); assert inside( WHEEL + "( {} )" )      # it fills the page
 
 
 def test_values_and_names( tmp_path, browser, serve ):

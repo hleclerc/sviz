@@ -115,7 +115,7 @@ void main() {                                          // lit from the front on 
 
   edges: [`#version 300 es
 layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNext; layout(location = 3) in vec4 aCol; layout(location = 4) in float aVal;
-uniform mat4 uAll; uniform vec2 uHalf; uniform float uWidth; out vec4 vCol; out vec3 vW; out float vAlong;` + COLOUR + `
+uniform mat4 uAll; uniform vec2 uHalf; uniform float uWidth; uniform vec4 uTint; out vec4 vCol; out vec3 vW; out float vAlong;` + COLOUR + `
 const vec2 CORNER[6] = vec2[6](vec2(0.0, -1.0), vec2(1.0, -1.0), vec2(1.0, 1.0), vec2(0.0, -1.0), vec2(1.0, 1.0), vec2(0.0, 1.0));
 void main() {                                          // an edge is one instance, widened ON SCREEN ( a card draws lines of one pixel )
   vec2 k = CORNER[gl_VertexID]; vW = mix(aPos, aNext, k.x);
@@ -123,6 +123,7 @@ void main() {                                          // an edge is one instanc
   vec2 d = b.xy / max(b.w, 1e-30) * uHalf - a.xy / max(a.w, 1e-30) * uHalf; float l = length(d); d = l > 1e-6 ? d / l : vec2(1.0, 0.0);
   c.xy += vec2(-d.y, d.x) * (uWidth * 0.5 * k.y) / uHalf * c.w;
   gl_Position = c; vAlong = k.x * l; vCol = painted(aCol, aVal);
+  if (uTint.a > 0.0) vCol = vec4(mix(vCol.rgb, uTint.rgb, uTint.a), 1.0);      // the contour of a face, from the colour of the face
 }`, `#version 300 es
 precision highp float;
 in vec4 vCol; in vec3 vW; in float vAlong; out vec4 oCol; uniform float uAlpha; uniform float uDash;` + CUT + `

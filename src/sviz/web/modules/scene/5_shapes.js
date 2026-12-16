@@ -27,13 +27,13 @@ class Layer {
     if (!this.columns.has(key)) { const a = values(); if (!a) return a; const b = card.buffer(this.spread(a, size)); this.columns.set(key, b); card.grow(this.made, b.bytes); }
     return this.columns.get(key);
   }
-  colours() { return this.column("", 4, () => this.made.colours()); }
+  colours() { return this.column(this.made.view.theme, 4, () => this.made.colours()); }
   values(field) { return this.column("=" + field, 1, () => this.made.values(field)); }
 }
 
 // What was made of one state of an item: its layers, the box it fills, and what its elements say.
 class Made {
-  constructor(view, parts, counts) { Object.assign(this, { view, parts, counts, n: counts.reduce((a, b) => a + b, 0), layers: [], bytes: 0, box: new Box(), read: new Map() }); }
+  constructor(view, parts, counts) { Object.assign(this, { view, parts, counts, n: counts.reduce((a, b) => a + b, 0), layers: [], bytes: 0, box: new Box(), read: new Map(), own: {} }); }
   layer(n, each, of, arrays) {
     const buffers = {};
     for (const place in arrays) { const [a, size] = arrays[place], b = card.buffer(a); buffers[place] = [b, size]; this.bytes += b.bytes; }
@@ -42,9 +42,10 @@ class Made {
   free(gl) { for (const l of this.layers) { for (const place in l.buffers) gl.deleteBuffer(l.buffers[place][0].b); for (const c of l.columns.values()) gl.deleteBuffer(c.b); } }
 
   colours() {
-    if (this.own || !this.parts.some(p => p.color)) return this.own;
-    const all = this.parts.map(p => p.color ? this.view.array(p.color) : 0); if (all.includes(null)) return null;
-    return this.own = sized(this.n, 4, all.map((c, i) => c ? c.a : new Uint8Array(4 * this.counts[i]).fill(255)), Uint8Array);
+    if (!this.parts.some(p => p.color)) return undefined;
+    const { theme } = this.view; if (this.own[theme]) return this.own[theme];
+    const all = this.parts.map(p => p.color ? this.view.array(theme === "dark" && p.dark || p.color) : 0); if (all.includes(null)) return null;
+    return this.own[theme] = sized(this.n, 4, all.map((c, i) => c ? c.a : new Uint8Array(4 * this.counts[i]).fill(255)), Uint8Array);
   }
   // the values of a field, one per element, NONE where there is none
   values(field) {

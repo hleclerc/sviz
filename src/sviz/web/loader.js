@@ -2,6 +2,23 @@
 (() => {
   const pin = JSON.parse(document.getElementById("sviz").textContent), loaded = {};
 
+  // dark, light, or that of who shows the page: the background around it, when it is in the page of the same site, else the system. Followed as it changes
+  const wanted = new URLSearchParams(location.search).get("theme") || pin.theme, root = document.documentElement, themed = dark => { root.dataset.svizTheme = dark ? "dark" : "light"; };
+  if (wanted !== "auto") themed(wanted !== "light");
+  else {
+    let host = pin.embedded ? document : null; try { if (!host && parent !== window) host = parent.document; } catch { }
+    const system = matchMedia("(prefers-color-scheme: dark)");
+    const read = () => {
+      for (const e of host ? [host.body, host.documentElement] : []) {
+        const c = e && /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/.exec(getComputedStyle(e).backgroundColor);
+        if (c && c[4] !== "0") return themed(+c[1] + +c[2] + +c[3] < 382);
+      }
+      themed(system.matches);
+    };
+    read(); system.addEventListener("change", read);
+    if (host) { new MutationObserver(() => { read(); setTimeout(read, 400); }).observe(host.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] }); if (!host.body) host.addEventListener("DOMContentLoaded", read); }
+  }
+
   // the browser compares the content with `integrity` and refuses any other, wherever it comes from; once it is taken, `import`
   // gives that same module, without another request
   const script = (url, integrity) => new Promise((ok, no) => {

@@ -14,18 +14,20 @@ from . import arrays
 from .columns import INLINE, TYPES, little_endian, number
 
 NAME    = "view.jsonl"
-OF_DATA = re.compile( r"\d{6}\.bin" )
+OF_DATA = re.compile( r"(\d{6}|[0-9a-f]{12})\.bin" )
 
 
 class Journal:
     """Opened on a directory, it takes the place of the one that was there, and removes the data files that one named; nothing else
     of the directory is touched."""
 
-    def __init__( self, directory, followed = None ):
+    def __init__( self, directory, followed = None, one_file = False ):
         self.directory = Path( directory )
         self.followed  = followed                         # told after each line, and at the end: see `Followed`
         self.id        = uuid.uuid4().hex[ :12 ]          # said in the page too: a page never reads the journal of another
         self.nb_files  = 0
+        self.one_file  = one_file                         # the arrays one after the other in `data/<id>.bin`
+        self.nb_bytes  = 0
         self.lock      = threading.Lock()
 
         ( self.directory / "data" ).mkdir( parents = True, exist_ok = True )
@@ -53,7 +55,7 @@ class Journal:
         """`values` as a line can say them: themselves, or the file they were put in ( written before the line that names it )"""
         if len( values ) <= INLINE:
             return [ number( v ) for v in values ]
-        return { "file": self._file( little_endian( values ) ), "type": TYPES[ values.typecode ], "shape": [ len( values ) ] }
+        return { **self._file( little_endian( values ) ), "type": TYPES[ values.typecode ], "shape": [ len( values ) ] }
 
     def array( self, a, pack = False, compact = False ):
         """the same for an array of numpy, of any shape. `pack`: its file is deflated; `compact`: and real numbers are codes on two bytes"""
@@ -64,14 +66,21 @@ class Journal:
             a, line[ "lo" ], line[ "step" ] = arrays.codes( a )
         if pack or compact:
             line[ "pack" ] = True
-        return { "file": self._file( arrays.packed( a ) if "pack" in line else arrays.little_endian( a ) ), "type": a.dtype.str[ 1: ], **line }
+        return { **self._file( arrays.packed( a ) if "pack" in line else arrays.little_endian( a ) ), "type": a.dtype.str[ 1: ], **line }
 
-    def _file( self, content: bytes ) -> str:
+    def _file( self, content: bytes ) -> dict:
+        """where the page finds `content`"""
         with self.lock:
+            if self.one_file:
+                name, start = f"data/{ self.id }.bin", self.nb_bytes
+                with open( self.directory / name, "ab" ) as f:
+                    f.write( content )
+                self.nb_bytes += len( content )
+                return { "file": name, "from": start, "bytes": len( content ) }
             self.nb_files += 1
             name = f"data/{ self.nb_files:06d}.bin"
         ( self.directory / name ).write_bytes( content )
-        return name
+        return { "file": name }
 
     def close( self ):
         """nothing more will come: the pages stop asking"""

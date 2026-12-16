@@ -48,7 +48,7 @@ function paint(s, w, h) {
   // edges; the hidden ones pale, by a first pass that no depth stops
   for (const t of things.filter(t => t.made.lines)) {
     const l = t.made.lines, own = dress(l, t), width = (t.item.options.width || 1.6) * s.ratio, dash = t.item.options.dashed ? 9 * s.ratio : 0;
-    if (l.contour) Object.assign(own, { uPaint: 0, uCol: [0, 1, 2].map(k => .35 * t.colour[k] + .65 * s.background[k] * (s.dark ? 1 : 0)).concat(1) });
+    own.uTint = l.contour ? [...s.dark ? s.background.slice(0, 3) : [0, 0, 0], .65] : [0, 0, 0, 0];
     const hidden = l.contour || solids.length ? look.hidden : "removed"; if (hidden === "none" && l.contour) continue;
     gl.depthMask(false);
     if (hidden === "ghost" || hidden === "all") {

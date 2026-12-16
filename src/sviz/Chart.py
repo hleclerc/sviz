@@ -15,8 +15,8 @@ class Chart( Window ):
     """
     kind = "chart"
 
-    def __init__( self, view, title = "", *, log = False, xlog = False, xlabel = "", ylabel = "", height = None, x_is_instant = False ):
-        super().__init__( view, title, log = log, xlog = xlog, xlabel = xlabel, ylabel = ylabel, height = height, x_is_instant = x_is_instant )
+    def __init__( self, view, title = "", *, log = False, xlog = False, xlabel = "", ylabel = "", height = None, x_is_instant = False, **of_window ):
+        super().__init__( view, title, log = log, xlog = xlog, xlabel = xlabel, ylabel = ylabel, height = height, x_is_instant = x_is_instant, **of_window )
 
     def line( self, name = "", *, color = None ) -> Line:
         return Line( self, name, color = color )

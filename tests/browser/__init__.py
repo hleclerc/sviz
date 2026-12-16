@@ -45,7 +45,7 @@ class Browser:
 
     def open( self, url, **size ): return self._do( "open", url = url, **size )
     def js( self, code ):          return self._do( "js", code = code )
-    def said( self ):              return self._do( "said" )
+    def said( self ):              return [ m for m in self._do( "said" ) if "willReadFrequently" not in str( m ) ]      # that one is about the pixels the tests read
     def shot( self, file ):        return self._do( "shot", file = str( file ) )
 
     def until( self, code, timeout = 8 ):
@@ -81,15 +81,17 @@ class Ranges( http.server.SimpleHTTPRequestHandler ):
         wanted, path = self.headers.get( "Range" ), self.translate_path( self.path )
         if not self.server.ranges or not wanted or not os.path.isfile( path ):
             return super().send_head()
-        start, size, f = int( wanted.removeprefix( "bytes=" ).rstrip( "-" ) ), os.path.getsize( path ), open( path, "rb" )
+        ( first, last ), size, f = wanted.removeprefix( "bytes=" ).split( "-" ), os.path.getsize( path ), open( path, "rb" )
+        start, end = int( first ), min( int( last or size ), size - 1 )
         if start >= size:
             self.send_response( 416 ); self.send_header( "Content-Range", f"bytes */{ size }" ); self.send_header( "Content-Length", "0" ); self.end_headers(); f.close()
             return None
         f.seek( start )
-        body = f.read( size - start ); f.close()
+        body = f.read( end + 1 - start ); f.close()
+        self.server.parts += len( body ) if last else 0
         self.server.sent += len( body )
         self.send_response( 206 )
-        for k, v in ( ( "Content-Range", f"bytes { start }-{ size - 1 }/{ size }" ), ( "Content-Length", len( body ) ), ( "Last-Modified", self.date_time_string( os.path.getmtime( path ) ) ) ):
+        for k, v in ( ( "Content-Range", f"bytes { start }-{ end }/{ size }" ), ( "Content-Length", len( body ) ), ( "Last-Modified", self.date_time_string( os.path.getmtime( path ) ) ) ):
             self.send_header( k, str( v ) )
         self.end_headers()
         self.wfile.write( body )
@@ -99,6 +101,6 @@ class Ranges( http.server.SimpleHTTPRequestHandler ):
 def serve( directory, ranges = True ):
     """a server of `directory`, on a port of this machine: ( its address, the server )"""
     server = http.server.ThreadingHTTPServer( ( "127.0.0.1", 0 ), functools.partial( Ranges, directory = str( directory ) ) )
-    server.ranges, server.sent, server.daemon_threads = ranges, 0, True
+    server.ranges, server.sent, server.parts, server.daemon_threads = ranges, 0, 0, True
     threading.Thread( target = server.serve_forever, daemon = True ).start()
     return f"http://127.0.0.1:{ server.server_address[ 1 ] }/", server

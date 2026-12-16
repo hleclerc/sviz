@@ -19,7 +19,7 @@ const CSS = `
 .sviz-ylabel,.sviz-xlabel,.sviz-note{color:var(--sviz-dim);font-size:12px} .sviz-ylabel{padding:0 10px} .sviz-xlabel{text-align:center;padding:0 10px 6px} .sviz-note{padding:0 10px 4px} .sviz-ylabel:empty,.sviz-xlabel:empty,.sviz-note:empty{display:none}
 .sviz-plot{flex:1;min-height:0;position:relative} .sviz-plot svg{position:absolute;inset:0;display:block;touch-action:pan-y;cursor:crosshair;overflow:hidden}
 .sviz-plot text{fill:var(--sviz-dim);font:12px -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
-.sviz-tip{position:absolute;z-index:2;display:none;pointer-events:none;white-space:nowrap;background:var(--sviz-panel);border:1px solid #3a3a3a;border-radius:6px;padding:5px 9px;color:var(--sviz-fg);font-size:12px}
+.sviz-tip{position:absolute;z-index:2;display:none;pointer-events:none;white-space:nowrap;background:var(--sviz-panel);border:1px solid var(--sviz-edge);border-radius:6px;padding:5px 9px;color:var(--sviz-fg);font-size:12px}
 .sviz-tip div{display:flex;align-items:center;gap:6px} .sviz-tip b{color:var(--sviz-strong);font-variant-numeric:tabular-nums} .sviz-tip .dim{color:var(--sviz-dim)}
 .sviz-table{position:absolute;inset:0;overflow:auto} .sviz-table table{border-collapse:collapse;margin:0;width:auto;min-width:50%;font-size:12px;font-variant-numeric:tabular-nums}
 .sviz-table th,.sviz-table td{text-align:right;padding:3px 12px;border-bottom:1px solid var(--sviz-line);color:var(--sviz-fg)} .sviz-table th{position:sticky;top:0;background:var(--sviz-bg);color:var(--sviz-dim);font-weight:500}
