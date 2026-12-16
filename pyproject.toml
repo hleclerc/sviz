@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sviz"
-version = "2026.12.16"
+dynamic = ["version"]
 description = "Curves, images, 3D and volumes in a directory any HTTP server shows, while the program that computes them still runs"
 readme = "README.md"
 license = "MIT"
@@ -22,6 +22,9 @@ dependencies = []          # numpy is used when it is there, for what numpy hold
 
 [project.optional-dependencies]
 test = ["pytest", "numpy"]
+
+[tool.hatch.version]
+path = "src/sviz/version.py"
 
 [tool.hatch.build.targets.sdist]
 include = ["/src", "/docs", "/examples", "/tests", "/tools", "/README.md", "/LICENSE"]

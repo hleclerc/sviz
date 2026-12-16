@@ -9,6 +9,7 @@ from .Chart import Chart
 from .Followed import Followed
 from .Journal import Journal
 from .Module import WEB, modules
+from .version import VERSION
 from .Scene import Scene
 
 PROFILES = {
@@ -122,6 +123,7 @@ class View:
     def head( self ) -> str:
         """What a page needs in its <head> to show the windows of this view; asked once they are there"""
         pin = {
+            "version" : VERSION,
             "id"      : self.journal.id if self.journal else None,
             "embedded": self.embedded,
             "lang"    : self.lang,
@@ -193,7 +195,8 @@ class View:
 
     def _need( self, name ):
         if not self.places:
-            self.modules[ name ].copy_to( self.path / "modules" )
+            for module in ( self.modules[ name ], *( self.modules[ n ] for n in self.modules[ name ].brings ) ):
+                module.copy_to( self.path / "modules" )
 
     def _remove_old_modules( self ):
         """those that a previous writing of the view left, and that this page does not know"""

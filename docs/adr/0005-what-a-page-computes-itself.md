@@ -7,4 +7,4 @@
   up to a distance ( `radius` ), and kept one value per corner.
 - **The cells of a region** were rebuilt by a server since a store held the sites alone. A view holds what bounds each cell, and the page builds them: a region is a choice among them. `entire` makes the
   cut take whole elements.
-- **Blender** stays a service: no page can do it.
+- **Blender** stays a service: no page can do it. See 0006.

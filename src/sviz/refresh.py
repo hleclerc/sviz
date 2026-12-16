@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from .Module import WEB, modules
+from .version import VERSION
 
 PIN    = re.compile( r'(<script type="application/json" id=sviz>)(.*?)(</script>)', re.S )
 LOADER = re.compile( r"(</script>\s*<script>\n)// What a page holds itself.*?(</script>)", re.S )
@@ -26,7 +27,7 @@ def refresh( directory ) -> list:
         unknown = set( pin[ "modules" ] ) - set( known )
         if unknown:
             raise ValueError( f"{ page }: its modules { sorted( unknown ) } are not known here: `sviz.modules.add` them first" )
-        pin[ "modules" ] = { name: known[ name ] for name in pin[ "modules" ] }
+        pin[ "modules" ], pin[ "version" ] = known, VERSION
         said = json.dumps( pin, ensure_ascii = False ).replace( "<", "\\u003c" )
         new  = LOADER.sub( lambda m: m[ 1 ] + ( WEB / "loader.js" ).read_text( encoding = "utf-8" ) + m[ 2 ], PIN.sub( lambda m: m[ 1 ] + said + m[ 3 ], text ) )
         if new != text:
@@ -46,7 +47,7 @@ def _replace( place, names ):
     for name in names:
         module = modules[ name ]
         old    = [ f for f in place.glob( "*.js" ) if re.fullmatch( rf"{ name }-[0-9a-f]{{12}}\.js", f.name ) ]
-        if old:                                  # ( a view only holds those it uses )
+        if old or any( name in modules[ n ].brings and any( place.glob( f"{ n }-*.js" ) ) for n in names ):      # ( a view only holds those it uses )
             module.copy_to( place )
             for f in old:
                 if f.name != module.file:

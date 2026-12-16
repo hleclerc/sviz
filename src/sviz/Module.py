@@ -12,10 +12,12 @@ class Module:
     in several files, put one after the other: `path` is then their directory, and their names give the order.
 
     Its name in a view holds the beginning of its fingerprint, so that two versions live side by side, and the page gives the whole
-    fingerprint to the browser, which refuses any other content, wherever it comes from."""
+    fingerprint to the browser, which refuses any other content, wherever it comes from.
 
-    def __init__( self, name: str, path, kinds = () ):
-        self.name, self.path, self.kinds = name, Path( path ), tuple( kinds )
+    `brings`: the modules that it may load, put in a view with it."""
+
+    def __init__( self, name: str, path, kinds = (), brings = () ):
+        self.name, self.path, self.kinds, self.brings = name, Path( path ), tuple( kinds ), tuple( brings )
         self.code      = b"\n".join( f.read_bytes() for f in sorted( self.path.glob( "*.js" ) ) ) if self.path.is_dir() else self.path.read_bytes()
         digest         = hashlib.sha256( self.code ).digest()
         self.file      = f"{ name }-{ digest.hex()[ :12 ] }.js"
@@ -39,10 +41,10 @@ class Modules( dict ):
         sviz.modules.add( "region", "web/region.js", kinds = [ "region" ] )
     """
 
-    def add( self, name: str, path, kinds = () ) -> Module:
+    def add( self, name: str, path, kinds = (), brings = () ) -> Module:
         if not re.fullmatch( r"[a-z][a-z0-9_]*", name ):
             raise ValueError( f"the name of a module is made of lower case letters, digits and _, not { name!r}" )
-        self[ name ] = Module( name, path, kinds )
+        self[ name ] = Module( name, path, kinds, brings )
         return self[ name ]
 
     def of_kind( self, kind: str ) -> Module:
@@ -60,4 +62,5 @@ modules.add( "math" , WEB / "modules/math.js" )
 modules.add( "desk" , WEB / "modules/desk" )
 modules.add( "export", WEB / "modules/export.js" )
 modules.add( "chart", WEB / "modules/chart.js", kinds = [ "chart" ] )
-modules.add( "scene", WEB / "modules/scene"   , kinds = [ "scene" ] )
+modules.add( "blender", WEB / "modules/blender.js" )
+modules.add( "scene", WEB / "modules/scene"   , kinds = [ "scene" ], brings = [ "blender" ] )

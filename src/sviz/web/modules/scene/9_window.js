@@ -270,6 +270,7 @@ export function open(w) {
   }
 
   // ── what is set: first what is shown, then how
+  let asked = false;                         // whether Blender was: only a page of this machine may reach it
   const has = f => things.some(f), MAPS = ["viridis", "inferno", "coolwarm", "grey"].map(m => [m, m]);
   function colours(kit) {
     const clouds = has(t => t.item.kind === "cloud" && t.item.options.density !== undefined), volume = has(t => t.item.kind === "volume"), images = things.filter(t => t.item.kind === "image" && !s.things.some(o => o.item === t.item && o.made.rgb));
@@ -286,7 +287,8 @@ export function open(w) {
     if (sums) kit.range(words.top, -2, 2, s.look.top, v => { s.look.top = v; moved(); });
   }
   w.panel.section(words.display, kit => {
-    if (!rig.camera) return; const { look } = s, slide = change => v => { change(v); moved(); }, check = (name, on, change) => kit.check(name, on, v => { change(v); paintNow(); rig.refresh(); });
+    if (!rig.camera) return; if (!s.flat && !asked && view.pin.modules.blender && (/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname) || /[?&]blender=/.test(location.search))) { asked = true; view.load("blender").then(m => m.attach(w)).catch(e => console.error(e)); }
+    const { look } = s, slide = change => v => { change(v); moved(); }, check = (name, on, change) => kit.check(name, on, v => { change(v); paintNow(); rig.refresh(); });
     const named = things.filter(t => t.item.name); if (named.length) {
       const names = element("div", "sviz-names", kit.box);
       for (const t of named.filter((t, k) => named.findIndex(o => o.item.name === t.item.name) === k)) { const b = kit.button("", () => { const on = t.hidden; for (const o of named) if (o.item.name === t.item.name) o.hidden = !on; b.setAttribute("aria-pressed", !t.hidden); last = null; view.redraw(); }, names, !t.hidden); element("i", "sviz-dot" + (t.grid ? " grid" : ""), b).style.background = t.grid ? rampStyle(s.mapOf(t)) : t.css; view.write(element("span", "", b), t.item.name); }
@@ -316,7 +318,7 @@ export function open(w) {
       const grid = item.kind === "image" || item.kind === "volume", k = things.filter(t => !t.grid).length, css = item.options.color || (grid ? "var(--sviz-dim)" : `var(--sviz-${(item.hue ??= k) % 8 + 1})`);
       things.push({ item, grid, css, hidden: !!item.options.hidden, shown: null }); w.panel.fill();
     },
-    draw, picture, settled: () => s.settled,
+    draw, picture, settled: () => s.settled, solids: cameraOnly => solidsOf(s, cameraOnly),
     twin() { const { camera: c } = rig, { camera, items, uncut, ...more } = w.options; return { ...more, opacity: s.look.opacity, occlusion: s.look.occlusion, entire: cut.entire, by_depth: s.look.byDepth, rims: s.look.rims, camera: s.flat ? undefined : { toward: c.front, up: c.up, parallel: c.parallel }, cut: cut.on && (cut.moved ? cut.at.slice() : true), octant: cut.side.map(v => v > 0 ? "+" : "-").join(""), show: s.look.show, source: s.look.source, field: s.field || "" }; },
     close() { scenes.delete(s); rig.scenes.delete(me); pop.toggle(false); },
   };

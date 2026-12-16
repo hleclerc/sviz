@@ -115,6 +115,8 @@ def test_modules_copied_when_needed( tmp_path ):
         assert names( view ) == [ "chart", "core", "desk", "export" ]
         view.chart( r"of \( \rho \)" )
         assert names( view ) == [ "chart", "core", "desk", "export", "math" ]
+        view.scene()
+        assert names( view ) == [ "blender", "chart", "core", "desk", "export", "math", "scene" ]       # a scene may load it
     with sviz.View( tmp_path / "b.view", profile = "report" ) as view:
         assert names( view ) == [ "chart", "core", "desk", "export", "math" ]
     with sviz.View( tmp_path / "c.view", modules_from = [ "../shared/" ] ) as view:

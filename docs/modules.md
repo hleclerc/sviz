@@ -6,9 +6,10 @@ A module is one JavaScript file, complete in itself: it imports nothing. `core` 
 |---|---|---|
 | `core` | 45 kB | always |
 | `desk` | 17 kB | the view has its own page: tiles, floating windows |
-| `export` | 13 kB | a panel is opened: PNG, GIF, WebM |
+| `export` | 14 kB | a panel is opened: PNG, GIF, WebM |
 | `chart` | 25 kB | a chart appears |
-| `scene` | 111 kB | a scene appears: points, images, faces, cells, volumes |
+| `scene` | 116 kB | a scene appears: points, images, faces, cells, volumes |
+| `blender` | 9 kB | the panel of a scene in 3D is opened, in a page served by this machine: pictures by Blender |
 | `math` | 650 kB | a `\( … \)` appears in a text; KaTeX, its style and its fonts |
 
 `index.html` holds the SHA-256 of each one, and the browser refuses any other content. Where a file comes from therefore does not matter: a copy in the
@@ -16,6 +17,8 @@ view by default, or `View( modules_from = [ "../shared/", "https://…/" ] )`, t
 fills such a place.
 
 A **profile** loads modules from the start, with settings if need be: `View( profile = "report" )`, or `profile = { "chart": { "height": 240 } }`.
+
+A module may load another one by `view.load( name )`. It says so when it is added, `sviz.modules.add( …, brings = [ "blender" ] )`, so that the copy in a view holds both.
 
 The sources of `scene` and `desk` are cut in several files, put one after the other in the order of their names: `Module( path = a directory )`. Nothing else is done to them.
 

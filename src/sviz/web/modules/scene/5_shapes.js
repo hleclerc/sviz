@@ -155,6 +155,27 @@ class Triangles {                            // each with its own corners: the l
   into(m) { if (!this.of.length) return; const p = Float32Array.from(this.p); m.faces = m.layer(this.of.length, 0, Int32Array.from(this.of), { 0: [p, 3], 1: [Float32Array.from(this.n), 3] }); m.faces.p = p; }
 }
 
+// ── what is shown, as plain arrays, for another program: { scene, camera, stamp: what it depends on, but for the camera }. A cut that takes whole elements is done here
+function solidsOf(s, cameraOnly) {
+  const c = s.camera, camera = { eye: c.eye, right: c.right, up: c.up, front: c.front, parallel: c.parallel, half: c.half, opening: OPENING }; if (cameraOnly) return { camera };
+  const { look, cut } = s, entire = cut.on && cut.entire, pixel = c.pixel(c.far), a = (array, ...shape) => ({ array, shape }), scene = { faces: [], balls: [], edges: [], cut: cut.on && !entire ? { at: cut.at.slice(), side: cut.side } : null, background: s.background.slice(0, 3), radius: s.box.radius };
+  const gone = (made, e) => { const middles = made.middles || made.positions; if (!middles) return false; for (let k = 0; k < 3; k++) if (!((middles[3 * e + k] - cut.at[k]) * cut.side[k] > 0)) return false; return true; };
+  for (const t of s.things) {
+    const { made } = t; if (!made.parts) continue;
+    const own = made.colours(), value = s.field && made.values(s.field), colour = e => { const v = value ? value[e] : NONE, rgb = v > NONE / 2 ? rampAt(s.ramp, (v - s.range[0]) / (s.range[1] - s.range[0])) : own ? [0, 1, 2].map(k => own[4 * e + k] / 255) : t.colour.slice(0, 3); return [...rgb, t.colour[3] * (own && !(v > NONE / 2) ? own[4 * e + 3] / 255 : 1)]; };
+    const left = (n, of) => { const l = []; for (let i = 0; i < n; i++) if (!entire || !gone(made, of(i))) l.push(i); return l; };
+    const taken = (from, size, l) => { const r = new Float32Array(size * l.length); l.forEach((i, j) => r.set(from.subarray(size * i, size * i + size), size * j)); return a(r, ...(size === 1 ? [l.length] : size === 9 ? [3 * l.length, 3] : [l.length, size])); };
+    const coloured = (l, of, more = c => c) => { const r = new Float32Array(4 * l.length); l.forEach((i, j) => r.set(more(colour(of(i))), 4 * j)); return a(r, l.length, 4); };
+    if (made.faces) { const { p, of } = made.faces, e = i => of[3 * i], l = left(p.length / 9, e); if (l.length) scene.faces.push({ corners: taken(p, 9, l), colours: coloured(l, e, c => [...c.slice(0, 3), c[3] * look.opacity]) }); }
+    if (made.positions) { const e = i => i, l = left(made.n, e), dot = look.dot * pixel, r = Float32Array.from(l, i => (made.radii && made.radii[i] || dot) * look.size); if (l.length) scene.balls.push({ centres: taken(made.positions, 3, l), radii: a(r, l.length), colours: coloured(l, e) }); }
+    if (made.lines && !(made.lines.contour && look.hidden === "none")) {
+      const { a: from, b: to, of, contour } = made.lines, e = i => of ? of[i] : i, l = left(from.length / 3, e), ink = s.dark ? s.background : [0, 0, 0];
+      if (l.length) scene.edges.push({ from: taken(from, 3, l), to: taken(to, 3, l), width: (t.item.options.width || 1.6) * pixel, colours: coloured(l, e, c => contour ? [...c.slice(0, 3).map((v, k) => .35 * v + .65 * ink[k]), 1] : c) });
+    }
+  }
+  return { scene, camera, stamp: [...s.things.map(t => t.made), JSON.stringify([cut, look, s.field, s.range, s.ramp, s.background, s.things.map(t => t.colour), scene.edges.length || s.things.some(t => t.made.positions && !t.made.radii) ? pixel.toPrecision(2) : 0])] };
+}
+
 // ── the cells, from what bounds them
 // { x: dir · x <= off } seen in the subspace of the three directions, the other coordinates being those of `sight.slice`: again half-spaces. null: it does not go there
 function slice(d, off, first, last, sight) {

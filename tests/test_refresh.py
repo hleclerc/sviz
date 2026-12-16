@@ -1,3 +1,6 @@
+import json
+import re
+
 import numpy as np
 import pytest
 import sviz
@@ -26,6 +29,16 @@ def test_the_views_of_a_site_take_the_new_modules( tmp_path, browser, serve, mon
     assert all( f.read_bytes() == b for f, b in data.items() )
     browser.open( serve( tmp_path ) + "guide/a.view/index.html" ); browser.until( "document.querySelector( '.sviz-scene' )?.dataset.drawn > 0" )
     assert not browser.said()
+
+
+def test_a_view_older_than_a_module( tmp_path ):
+    """written when a scene brought nothing with it, and a page did not say its version"""
+    sviz.View( tmp_path / "v.view" ).scene().view.close()
+    page = tmp_path / "v.view/index.html"; text = page.read_text()
+    pin  = json.loads( re.search( r"id=sviz>(.*?)</script>", text )[ 1 ] ); del pin[ "version" ], pin[ "modules" ][ "blender" ]
+    page.write_text( re.sub( r"(id=sviz>).*?(</script>)", lambda m: m[ 1 ] + json.dumps( pin ) + m[ 2 ], text ) ); ( tmp_path / "v.view/modules" / sviz.modules[ "blender" ].file ).unlink()
+    assert refresh( tmp_path ) == [ page ] and ( tmp_path / "v.view/modules" / sviz.modules[ "blender" ].file ).is_file()
+    assert json.loads( re.search( r"id=sviz>(.*?)</script>", page.read_text() )[ 1 ] )[ "version" ] == sviz.version.VERSION
 
 
 def test_a_module_that_is_not_known( tmp_path, monkeypatch ):
