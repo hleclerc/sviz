@@ -152,3 +152,12 @@ line.add( 1, 1 )
 """
     subprocess.run( [ sys.executable, "-W", "ignore", "-c", code ], check = True )
     assert [ "end" in l for l in lines( tmp_path / "a.view" ) ] == [ False ] * 4 + [ True ]
+
+
+def test_use( tmp_path ):
+    view = sviz.View( tmp_path, embedded = True )
+    view.use( "math" )
+    assert '"profile": {"math": {}}' in view.head() and '"id": null' in view.head() and not ( tmp_path / "view.jsonl" ).exists()
+    assert [ f.name.split( "-" )[ 0 ] for f in ( tmp_path / "modules" ).iterdir() if "math" in f.name ] == [ "math" ]
+    with pytest.raises( ValueError, match = "unknown" ):
+        view.use( "maths" )

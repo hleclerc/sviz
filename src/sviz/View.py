@@ -82,6 +82,13 @@ class View:
 
     # ── in a page of one's own ───────────────────────────────────────────────
 
+    def use( self, module: str, **settings ):
+        """This module from the start, as a profile would say it; before `head`"""
+        if module not in self.modules:
+            raise ValueError( f"unknown module { module!r} ( known: { sorted( self.modules ) } )" )
+        self.profile = { **self.profile, module: settings }
+        self._need( module )
+
     def head( self ) -> str:
         """What a page needs in its <head> to show the windows of this view; asked once they are there"""
         pin = {
