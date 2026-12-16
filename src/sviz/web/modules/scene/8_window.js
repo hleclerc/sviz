@@ -6,7 +6,7 @@ const CSS = `
 .sviz-dot{width:9px;height:9px;border-radius:50%;flex:none} .sviz-dot.grid{border-radius:2px}
 .sviz-window select{font:12px -apple-system,system-ui,sans-serif;color:var(--sviz-fg);background:var(--sviz-panel);border:1px solid var(--sviz-line);border-radius:5px;padding:1px 4px;margin:0;max-width:14em}
 .sviz-group{display:inline-flex} .sviz-window .sviz-group button{border-radius:0;margin-left:-1px} .sviz-window .sviz-group button:first-child{border-radius:5px 0 0 5px} .sviz-window .sviz-group button:last-child{border-radius:0 5px 5px 0} .sviz-window .sviz-group button[aria-pressed=true]{position:relative;z-index:1}
-.sviz-scales{position:absolute;left:10px;bottom:8px;display:flex;flex-direction:column;gap:5px;font-size:12px;pointer-events:none;font-variant-numeric:tabular-nums} .sviz-scales div{display:flex;align-items:center;gap:7px;color:var(--sviz-fg);text-shadow:0 0 3px var(--sviz-bg),0 0 3px var(--sviz-bg)} .sviz-scales i{width:110px;height:9px;border-radius:2px}
+.sviz-scales{position:absolute;left:10px;bottom:8px;display:flex;flex-direction:column;gap:5px;font-size:12px;pointer-events:none;font-variant-numeric:tabular-nums} .sviz-scales div{display:flex;align-items:center;gap:7px;width:max-content;padding:2px 6px;margin-left:-6px;border-radius:4px;color:var(--sviz-fg);background:color-mix(in srgb,var(--sviz-bg) 72%,transparent)} .sviz-scales i{width:110px;height:9px;border-radius:2px}
 .sviz-panel{position:absolute;right:8px;top:6px;z-index:3;display:none;flex-direction:column;gap:6px;width:270px;max-width:calc(100% - 16px);max-height:calc(100% - 12px);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--sviz-line) transparent;box-sizing:border-box;padding:10px 12px;background:var(--sviz-panel);border:1px solid var(--sviz-line);border-radius:8px;font-size:12px}
 .sviz-panel label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0;color:var(--sviz-fg);font-size:12px} .sviz-panel input[type=range]{width:120px;accent-color:var(--sviz-accent);margin:0} .sviz-panel input[type=checkbox]{accent-color:var(--sviz-accent);margin:0}
 .sviz-panel input[type=number]{width:72px;font:12px -apple-system,system-ui,sans-serif;color:var(--sviz-fg);background:var(--sviz-bg);border:1px solid var(--sviz-line);border-radius:5px;padding:1px 4px} .sviz-panel p{margin:4px 0 0;color:var(--sviz-dim)}
@@ -38,7 +38,7 @@ export function open(w) {
 
   const s = {
     options, things: [], look: { size: 1, dot: 3, opacity: 1, hidden: "ghost", relief: true, contact: true, byDepth: false, show: options.show || "spheres", source: options.source || null, top: 0, lines: true, rims: false, box: true },
-    field: null, scale: "here", typed: [0, 1], range: null, ramp: "viridis", top: {}, phase: 0, settled: false, background: [0, 0, 0, 1], dark: true, ratio: 1,
+    field: null, scale: "here", typed: [0, 1], range: null, ramp: "onDark", top: {}, phase: 0, settled: false, background: [0, 0, 0, 1], dark: true, ratio: 1,
     get camera() { return rig.camera; }, cut, get box() { return rig.box; }, get flat() { return rig.dims < 3; },
     mapOf: t => t.item.options.map || "grey",
     rangeOf(t) { const r = t.item.options.between || (s.scale === "ever" ? everOf(t.item) : t.made.range) || [0, 1]; return !t.item.options.between && s.mapOf(t) === "coolwarm" ? even(r) : r[1] > r[0] ? r : [r[0], r[0] + 1]; },
@@ -118,7 +118,7 @@ export function open(w) {
     rig.camera.size = [canvas.clientWidth, canvas.clientHeight]; rig.camera.aim = (x, y) => pick(x, y)?.p;
     s.background = colourOf(options.background || "var(--sviz-bg)", box); s.dark = s.background[0] + s.background[1] + s.background[2] < 1.5; s.ratio = devicePixelRatio * scale;
     const seen = s.things.map(t => s.field && t.made.range && t.made.parts ? t.made.range(s.field) : null), ever = s.field && joinRanges(things.map(t => everOf(t.item, s.field))), both = ever && ever[0] < 0 && ever[1] > 0;
-    s.ramp = both ? "coolwarm" : "viridis"; s.range = s.scale === "typed" ? s.typed : s.scale === "ever" ? ever : joinRanges(seen); if (s.range && s.scale !== "typed" && both) s.range = even(s.range); if (s.range && !(s.range[1] > s.range[0])) s.range = [s.range[0], s.range[0] + 1];
+    s.ramp = both ? "coolwarm" : s.dark ? "onDark" : "onLight"; s.range = s.scale === "typed" ? s.typed : s.scale === "ever" ? ever : joinRanges(seen); if (s.range && s.scale !== "typed" && both) s.range = even(s.range); if (s.range && !(s.range[1] > s.range[0])) s.range = [s.range[0], s.range[0] + 1];
     card.room(W, H); const { all, sums } = paint(s, W, H);
     ink.imageSmoothingEnabled = scale < 1; ink.drawImage(card.canvas, 0, card.canvas.height - H, W, H, 0, 0, full[0], full[1]);
     if (!s.flat && sums && s.look.box) {

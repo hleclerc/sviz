@@ -169,7 +169,7 @@ def test_values_and_names( tmp_path, browser, serve ):
     shown( browser, serve( tmp_path ) )
     x0, y0, W, H = browser.js( PLACE + "( 0 )" ); scale = min( W / 2.8, H / 1.8 ) * .96
     colour = lambda x, y: browser.js( f"{ PIXEL }( 0, { W / 2 + ( x - 1 ) * scale }, { H / 2 - ( y - .5 ) * scale } )" )
-    assert apart( colour( 0, 0 ), [ 68, 1, 84 ] ) < 8 and apart( colour( 0, 1 ), [ 253, 231, 37 ] ) < 8 and colour( 2, 0 ) == [ 0, 255, 0 ]
+    assert apart( colour( 0, 0 ), [ 53, 95, 141 ] ) < 8 and apart( colour( 0, 1 ), [ 253, 231, 37 ] ) < 8 and colour( 2, 0 ) == [ 0, 255, 0 ]
     browser.js( "document.querySelectorAll( '.sviz-names button' )[ 1 ].click()" ); time.sleep( .3 )
     assert colour( 2, 0 ) == [ 0, 0, 0 ]
     browser.js( "( e => { e.value = ''; e.onchange(); } )( document.querySelector( '.sviz-window select' ) )" ); time.sleep( .3 )

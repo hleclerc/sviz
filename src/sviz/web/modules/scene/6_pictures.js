@@ -6,6 +6,8 @@ const RAMPS = {
   inferno: [[0, 0, .016], [.259, .039, .408], [.576, .149, .404], [.867, .318, .227], [.988, .647, .039], [.988, 1, .643]],
   coolwarm: [[.230, .299, .754], [.552, .690, .996], [.865, .865, .865], [.958, .604, .482], [.706, .016, .150]],
 };
+// the values carried by balls, faces and cells: the part of viridis that stands out from the background, whose other end would be lost in it once shaded
+RAMPS.onDark = RAMPS.viridis.slice(3); RAMPS.onLight = RAMPS.viridis.slice(0, 9);
 function rampAt(name, t) { const r = RAMPS[name], x = Math.max(0, Math.min(1, t)) * (r.length - 1), i = Math.min(r.length - 2, Math.floor(x)); return r[i].map((v, k) => v + (x - i) * (r[i + 1][k] - v)); }
 const rampStyle = name => `linear-gradient(90deg,${RAMPS[name].map(c => `rgb(${c.map(v => Math.round(255 * v)).join()})`).join()})`;
 
