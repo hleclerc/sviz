@@ -101,7 +101,7 @@ def test_written_again_leaves_the_rest_alone( tmp_path ):
     ( path / "modules/chart-0123456789ab.js" ).write_text( "of an older sviz" )
     for _ in range( 2 ):
         with sviz.View( path ) as view:
-            view.chart().line().set( range( 500 ), range( 500 ) )
+            view.chart().line().set( range( 500 ), range( 1, 501 ) )
     assert sorted( os.listdir( path / "data" ) ) == [ "000001.bin", "000002.bin", "1.bin", "mine.npy" ]
     assert "mine.js" in os.listdir( path / "modules" ) and "chart-0123456789ab.js" not in os.listdir( path / "modules" )
     assert ( path / "notes.md" ).read_text() == "mine"

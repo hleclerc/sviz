@@ -1,6 +1,7 @@
 """What a view says, in order: one JSON object per line of `view.jsonl`, a file that only gets longer."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -28,6 +29,7 @@ class Journal:
         self.nb_files  = 0
         self.one_file  = one_file                         # the arrays one after the other in `data/<id>.bin`
         self.nb_bytes  = 0
+        self.places    = { }                              # of the contents already written: the faces and the edges of a mesh have the same corners
         self.lock      = threading.Lock()
 
         ( self.directory / "data" ).mkdir( parents = True, exist_ok = True )
@@ -55,7 +57,7 @@ class Journal:
         """`values` as a line can say them: themselves, or the file they were put in ( written before the line that names it )"""
         if len( values ) <= INLINE:
             return [ number( v ) for v in values ]
-        return { **self._file( little_endian( values ) ), "type": TYPES[ values.typecode ], "shape": [ len( values ) ] }
+        return self._file( little_endian( values ), type = TYPES[ values.typecode ], shape = [ len( values ) ] )
 
     def array( self, a, pack = False, compact = False ):
         """the same for an array of numpy, of any shape. `pack`: its file is deflated; `compact`: and real numbers are codes on two bytes"""
@@ -66,19 +68,25 @@ class Journal:
             a, line[ "lo" ], line[ "step" ] = arrays.codes( a )
         if pack or compact:
             line[ "pack" ] = True
-        return { **self._file( arrays.packed( a ) if "pack" in line else arrays.little_endian( a ) ), "type": a.dtype.str[ 1: ], **line }
+        return self._file( arrays.packed( a ) if "pack" in line else arrays.little_endian( a ), type = a.dtype.str[ 1: ], **line )
 
-    def _file( self, content: bytes ) -> dict:
-        """where the page finds `content`"""
+    def _file( self, content: bytes, **how ) -> dict:
+        """where the page finds `content`, and `how` it is read: written once whatever the number of lines that name it"""
+        key = ( hashlib.blake2b( content, digest_size = 16 ).digest(), json.dumps( how ) )
         with self.lock:
-            if self.one_file:
-                name, start = f"data/{ self.id }.bin", self.nb_bytes
-                with open( self.directory / name, "ab" ) as f:
-                    f.write( content )
-                self.nb_bytes += len( content )
-                return { "file": name, "from": start, "bytes": len( content ) }
-            self.nb_files += 1
-            name = f"data/{ self.nb_files:06d}.bin"
+            if key not in self.places:
+                self.places[ key ] = self._write( content )
+            return { **self.places[ key ], **how }
+
+    def _write( self, content ) -> dict:
+        if self.one_file:
+            name, start = f"data/{ self.id }.bin", self.nb_bytes
+            with open( self.directory / name, "ab" ) as f:
+                f.write( content )
+            self.nb_bytes += len( content )
+            return { "file": name, "from": start, "bytes": len( content ) }
+        self.nb_files += 1
+        name = f"data/{ self.nb_files:06d}.bin"
         ( self.directory / name ).write_bytes( content )
         return { "file": name }
 

@@ -10,6 +10,7 @@ class Shape( Item ):
         colors   one per element, [ n, 3 ] or [ n, 4 ]: between 0 and 1, or bytes up to 255; else the color of the item. Two such arrays, `( light, dark )`: one
                  for each theme
         fields   { name: [ n ] }, values the page can colour the elements by
+        box      ( the lowest corner, the highest one ): what the camera has in the picture, instead of all the positions; None: nothing of them
     """
 
     def __init__( self, window, name = "", *, color = None, opacity = 1.0, field = None, framed = True, shown = True, **options ):
@@ -21,13 +22,15 @@ class Shape( Item ):
         """
         super().__init__( window, name, color = color, opacity = None if opacity == 1 else float( opacity ), field = field, unframed = not framed, hidden = not shown, **options )
 
-    def _said( self, nb, positions, colors, fields, **arrays_ ) -> dict:
+    OWN = "own"           # the `box` of the positions themselves
+
+    def _said( self, nb, positions, colors, fields, box = OWN, **arrays_ ) -> dict:
         """what the journal says of `nb` elements, from arrays already checked"""
         import numpy as np
         line = { k: self.view._array( a, exact = a.dtype.kind != "f" or k in self.EXACT ) for k, a in arrays_.items() if a is not None }
         if positions is not None:
             line[ "position" ] = self.view._array( arrays.single( positions ) )
-            line[ "box" ] = arrays.box( positions )
+            line[ "box" ] = arrays.box( positions ) if box is self.OWN else box and [ [ float( v ) for v in corner ] for corner in box ]
         if colors is not None:
             two = isinstance( colors, tuple ) and len( colors ) == 2 and all( np.ndim( c ) == 2 for c in colors )
             for key, c in zip( ( "color", "dark" ), colors if two else ( colors, ) ):

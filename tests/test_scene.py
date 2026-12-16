@@ -324,3 +324,15 @@ def test_a_copy_brought_back_now_and_then( tmp_path, browser, serve ):
         browser.until( f"document.querySelector( '.sviz-bar output' ).textContent === 'step { k }' && document.querySelector( '.sviz-scene' ).dataset.settled === 'true'" )
     view.close(); bring(); browser.until( "document.documentElement.dataset.sviz === 'ended'" )
     assert browser.said() == []
+
+
+def test_a_box_of_its_own_and_contents_written_once( tmp_path ):
+    p = np.random.default_rng( 0 ).random( ( 400, 2 ) ); far = np.concatenate( [ p, [ [ 50, 50 ] ] ] ); t = np.arange( 399 ).reshape( -1, 3 )
+    with sviz.View( tmp_path ) as view:
+        s = view.scene( "S" ); f, e, c = s.faces( "f" ), s.edges( "e" ), s.cloud( "c" )
+        for k in range( 3 ): f.set( far, t, box = ( [ 0, 0 ], [ 1, 1 ] ), at = k ); e.set( far, np.repeat( t, 2, 1 ).reshape( -1, 2 )[ :300 ], box = None, at = k )
+        c.set( np.zeros( ( 802, 2 ) ), radius = far.reshape( -1 ) )                                           # the same bytes, but not the same array
+    said = [ l[ "set" ] for l in lines( tmp_path ) if "set" in l ]; files = { json.dumps( v ) for l in said for v in l.values() if isinstance( v, dict ) and "file" in v }
+    assert len( list( ( tmp_path / "data" ).iterdir() ) ) == len( files ) and said[ 0 ][ "position" ] == said[ 1 ][ "position" ] == said[ 4 ][ "position" ]
+    assert said[ -1 ][ "radius" ][ "shape" ] == [ 802 ] and len( { v[ "file" ] for v in map( json.loads, files ) } ) == len( files )
+    assert said[ 0 ][ "box" ] == [ [ 0, 0 ], [ 1, 1 ] ] and said[ 1 ][ "box" ] is None and said[ -1 ][ "box" ][ 1 ][ 0 ] == 50

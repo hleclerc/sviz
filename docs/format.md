@@ -50,6 +50,8 @@ Among the states that are after the instant shown on no axis, the last one, the 
 and for the four first ones `color` [ n, 4 ] bytes, `dark` the same on a dark page when they differ, `fields` { name: [ n ] }, `range` { name: [ low, high ] } without the extreme values, `box` [ lowest, highest corner ]. The page frames a scene,
 and scales its colours over all the instants, from `box` and `range` alone: it only loads the arrays of what it shows, and forgets the oldest ones.
 
+The `box` is what the camera has in the picture: that of the positions, unless it was said otherwise; `null`, nothing of them. The same array is written once: several lines may name one file.
+
 An array is nested lists, or `{"file":…,"type":…,"shape":[…]}`, with `"from"` and `"bytes"` when it is a part of a file that holds several ( `one_file` ), of type `f8`, `f4`, `f2`, `i4`, `u2` or `u1`. With `"pack":true`, the file is deflated, after the first byte of every number, then the second, and so on. With
 `lo` and `step`, the numbers are `lo + step × code`, column by column, and the code 65535 is not a number.
 
