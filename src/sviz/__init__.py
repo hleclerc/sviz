@@ -23,11 +23,13 @@ from .Faces   import Faces
 from .Image   import Image
 from .Item    import Item
 from .Module  import Module, modules
+from .Record  import Record
 from .Samples import Line, Points, Samples
 from .Scene   import Scene
 from .Shape   import Shape
 from .View    import View
 from .Volume  import Volume
 from .Window  import Window
+from .vtk     import write_vtk
 
-__all__ = [ "Cells", "Chart", "Cloud", "Edges", "Faces", "Image", "Item", "Line", "Module", "Points", "Samples", "Scene", "Shape", "View", "Volume", "Window", "modules" ]
+__all__ = [ "Cells", "Chart", "Cloud", "Edges", "Faces", "Image", "Item", "Line", "Module", "Points", "Record", "Samples", "Scene", "Shape", "View", "Volume", "Window", "modules", "write_vtk" ]

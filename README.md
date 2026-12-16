@@ -71,6 +71,16 @@ html  = f"<p>It converges:</p>{ chart.place() }<p>…</p>{ view.head() }"
 
 Each window has its own slider there, and a page written again asks before it is loaded again.
 
+## For ParaView
+
+    sviz.write_vtk( "run.view", "for_paraview" )           # or: python -m sviz vtk run.view for_paraview
+
+writes what the scenes of a view show, one series per item ( `balls.pvd` and its files, with their times ), also while the program still runs, or from another one. A *Glyph* of spheres scaled by
+`radius`, scale factor 2, shows the balls. Images and volumes are kept on two bytes in a view, so about three digits of them come out; positions and fields come out in single precision
+( 1/65000 of their range in a `compact` view ).
+
+`sviz.Record( "run.view" )` reads a view back in Python: its items, their states, their arrays.
+
 ## More
 
 - [docs/format.md](docs/format.md): what the directory holds
