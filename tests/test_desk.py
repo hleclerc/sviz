@@ -14,9 +14,12 @@ import sviz
 PLACES = "Object.fromEntries( [ ...document.querySelectorAll( '.sviz-window' ) ].filter( w => w.style.display !== 'none' ).map( w => [ w.querySelector( '.sviz-title' ).textContent, ( r => [ r.x, r.y, r.width, r.height ] )( w.getBoundingClientRect() ) ] ) )"
 BOX    = "( r => [ r.x, r.y, r.width, r.height ] )( document.querySelector( '%s' ).getBoundingClientRect() )"
 TOOL   = "( ( k, t ) => { const w = document.querySelectorAll( '.sviz-window' )[ k ]; if ( !w.querySelector( '.sviz-panel' ) ) w.querySelector( '.sviz-title' ).click(); w.querySelector( `[data-tool=${ t }]` ).click(); } )"
+LIST   = "( () => { const all = document.querySelector( '.sviz-all' ); if ( !document.querySelector( '.sviz-foot .sviz-panel' ) ) all.click(); return document.querySelector( '.sviz-foot .sviz-panel' ); } )()"
+AWAY   = f"[ ...{ LIST }.querySelectorAll( 'label' ) ].filter( l => l.querySelector( '[type=checkbox]' ) && !l.querySelector( 'input' ).checked ).map( l => l.textContent )"
+FIRST  = f"[ ...{ LIST }.querySelectorAll( 'button' ) ].find( b => b.textContent === 'layout of the start' ).click()"
 SHOWN  = "[ ...document.querySelectorAll( '.sviz-scene' ) ].every( e => e.dataset.settled === 'true' ) && document.querySelectorAll( '.sviz-scene' ).length === %d && document.querySelectorAll( '.sviz-plot svg path' ).length >= %d"
 SAVED  = """( async ( k, kind, o ) => { const pin = JSON.parse( document.getElementById( 'sviz' ).textContent ), url = f => new URL( 'modules/' + pin.modules[ f ].file, document.baseURI ).href, { made } = await import( url( 'export' ) ), all = [ ...window.svizView.frames.values() ];
-    const b = await made( all[ k ], kind, { scale: 1, axis: 0, say() { }, ...o } ), a = new Uint8Array( await b.arrayBuffer() ); let t = ''; for ( let i = 0; i < a.length; i += 8192 ) t += String.fromCharCode( ...a.subarray( i, i + 8192 ) ); return btoa( t ); } )"""
+    const b = await made( k === 'page' ? window.svizView.foot : all[ k ], kind, { scale: 1, axis: 0, say() { }, ...o } ), a = new Uint8Array( await b.arrayBuffer() ); let t = ''; for ( let i = 0; i < a.length; i += 8192 ) t += String.fromCharCode( ...a.subarray( i, i + 8192 ) ); return btoa( t ); } )"""
 
 
 def four( path, **options ):
@@ -50,7 +53,7 @@ def test_tiles( tmp_path, browser, serve ):
     x = q[ "C" ][ 0 ] - 4; browser.drag( x, q[ "C" ][ 1 ] + 100, x + 60, q[ "C" ][ 1 ] + 100 ); time.sleep( .3 ); r = browser.js( PLACES )      # the gap between them
     assert abs( r[ "B" ][ 2 ] - q[ "B" ][ 2 ] - 60 ) < 1 and abs( r[ "A" ][ 2 ] - q[ "A" ][ 2 ] ) < 1
     assert again( browser ) == r                                                                                                # kept by the browser
-    browser.js( TOOL + "( 2, 'first' )" ); time.sleep( .3 ); assert browser.js( PLACES ) == p
+    browser.js( FIRST ); time.sleep( .3 ); assert browser.js( PLACES ) == p
     assert again( browser ) == p and browser.said() == []
 
 
@@ -62,7 +65,7 @@ def test_float_away_twin( tmp_path, browser, serve ):
     browser.drag( q[ "C" ][ 0 ] + 18, q[ "C" ][ 1 ] + 16, q[ "C" ][ 0 ] + 318, q[ "C" ][ 1 ] + 116 ); time.sleep( .3 ); r = browser.js( PLACES )
     assert [ round( b - a ) for a, b in zip( q[ "C" ], r[ "C" ] ) ] == [ 300, 100, 0, 0 ] and r[ "A" ] == q[ "A" ]
     browser.js( TOOL + "( 3, 'away' )" ); time.sleep( .3 ); assert "D" not in browser.js( PLACES )
-    browser.js( "document.querySelector( '.sviz-away button' ).click()" ); time.sleep( .3 ); assert "D" in browser.js( PLACES )
+    browser.js( f"[ ...{ LIST }.querySelectorAll( 'label' ) ].find( l => l.textContent === 'D' ).querySelector( 'input' ).click()" ); time.sleep( .3 ); assert "D" in browser.js( PLACES )
     browser.js( TOOL + "( 0, 'twin' )" ); browser.until( SHOWN % ( 3, 2 ) ); same = "[ ...document.querySelectorAll( '.sviz-title' ) ].filter( t => t.textContent === 'A' ).length"
     assert browser.js( same ) == 2; again( browser, 3 ); assert browser.js( same ) == 2                                      # it is kept too
     browser.js( TOOL + "( [ ...document.querySelectorAll( '.sviz-window' ) ].findLastIndex( w => w.querySelector( '.sviz-title' ).textContent === 'A' ), 'gone' )" ); time.sleep( .3 )
@@ -70,24 +73,45 @@ def test_float_away_twin( tmp_path, browser, serve ):
 
 
 def test_beside_a_tile_a_group_or_all( tmp_path, browser, serve ):
-    four( tmp_path, layout = [ [ "A", "B" ], [ "C", "D" ] ] ); url = serve( tmp_path ); p = ready( browser, url ); H = p[ "C" ][ 1 ] + p[ "C" ][ 3 ] - p[ "A" ][ 1 ]
-    def drop( w, x, y, p ):
-        browser.drag( p[ w ][ 0 ] + 18, p[ w ][ 1 ] + 16, x, y ); time.sleep( .3 ); return browser.js( PLACES )
-    right = p[ "D" ][ 0 ] + p[ "D" ][ 2 ]; q = drop( "A", right - 4, p[ "D" ][ 1 ] + 150, p )                                     # at the very edge: all the height
+    four( tmp_path, layout = [ [ "A", "B" ], [ "C", "D" ] ] ); url = serve( tmp_path ); p = ready( browser, url ); H = p[ "C" ][ 1 ] + p[ "C" ][ 3 ] - p[ "A" ][ 1 ]; right = p[ "D" ][ 0 ] + p[ "D" ][ 2 ]
+    def drop( w, where ):
+        """`w` let go at the place `where` says, from the windows as they are seen while it is in the hand; what was shown there is what it takes"""
+        x, y = browser.js( PLACES )[ w ][ :2 ]; browser.hold( x + 18, y + 16, 600, 400 ); time.sleep( .2 ); seen = browser.js( PLACES ); at = where( seen )
+        browser._mouse( ( "mouseMove", *at ) ); time.sleep( .2 ); shown = browser.js( BOX % ".sviz-target" ); assert all( browser.js( PLACES )[ k ] == r for k, r in seen.items() if k != w )      # the others do not move under the pointer
+        browser.let_go( *at ); time.sleep( .3 ); q = browser.js( PLACES ); assert max( abs( a - b ) for a, b in zip( shown, q[ w ] ) ) < 1
+        return seen, q
+    seen, q = drop( "A", lambda s: ( right - 4, s[ "D" ][ 1 ] + 150 ) ); assert seen[ "B" ][ 2 ] > 1100 and seen[ "A" ][ 2: ] == [ 260, 150 ]      # at the very edge: all the height
     assert abs( q[ "A" ][ 3 ] - H ) < 1 and abs( q[ "A" ][ 0 ] + q[ "A" ][ 2 ] - right ) < 1 and q[ "B" ][ 2 ] == q[ "C" ][ 2 ] + q[ "D" ][ 2 ] + 8
-    r = drop( "A", q[ "D" ][ 0 ] + q[ "D" ][ 2 ] - 60, q[ "D" ][ 1 ] + 150, q )                                                # farther in: beside that one only
+    _, r = drop( "A", lambda s: ( right - 60, s[ "D" ][ 1 ] + 150 ) )                                                        # farther in: beside that one only
     assert r[ "A" ][ 3 ] == r[ "D" ][ 3 ] < H / 2 and r[ "D" ][ 0 ] < r[ "A" ][ 0 ] and abs( r[ "A" ][ 2 ] - r[ "D" ][ 2 ] ) < 1
-    s = drop( "A", r[ "C" ][ 0 ] + 100, r[ "B" ][ 1 ] - 5, r ); assert s[ "A" ][ 2 ] > 1100 and s[ "A" ][ 1 ] < s[ "B" ][ 1 ]         # above all, even let go a little outside
-    t = drop( "B", s[ "B" ][ 0 ] + 4, s[ "C" ][ 1 ] + 100, s ); assert abs( t[ "B" ][ 3 ] - H ) < 1 and t[ "B" ][ 0 ] < t[ "A" ][ 0 ] and browser.said() == []
+    _, s = drop( "A", lambda s: ( 108, s[ "B" ][ 1 ] - 5 ) ); assert s[ "A" ][ 2 ] > 1100 and s[ "A" ][ 1 ] < s[ "B" ][ 1 ]             # above all, even let go a little outside
+    _, t = drop( "B", lambda s: ( s[ "C" ][ 0 ] + 4, s[ "C" ][ 1 ] + 100 ) ); assert abs( t[ "B" ][ 3 ] - H ) < 1 and t[ "B" ][ 0 ] < t[ "A" ][ 0 ] and browser.said() == []
+
+
+def test_escape_puts_it_back( tmp_path, browser, serve ):
+    four( tmp_path ); p = ready( browser, serve( tmp_path ) ); browser.hold( p[ "A" ][ 0 ] + 18, p[ "A" ][ 1 ] + 16, 900, 550 ); time.sleep( .3 ); assert browser.js( PLACES ) != p
+    browser.js( "dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Escape' } ) )" ); browser.let_go( 900, 550 ); time.sleep( .3 )
+    assert browser.js( PLACES ) == p and browser.js( f"{ LIST }.innerText" ).count( "layout of the start" ) == 0 and browser.said() == []      # nothing was chosen
+
+
+def test_the_corner( tmp_path, browser, serve ):
+    four( tmp_path ); p = ready( browser, serve( tmp_path ) ); tick = lambda name: ( browser.js( f"[ ...{ LIST }.querySelectorAll( 'label' ) ].find( l => l.textContent === '{ name }' ).querySelector( 'input' ).click()" ), time.sleep( .3 ) )
+    inside = "( r => r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight )( %s.getBoundingClientRect() )"; assert browser.js( inside % LIST ) and browser.js( AWAY ) == []
+    tick( "B" ); assert "B" not in browser.js( PLACES ) and browser.js( AWAY ) == [ "B" ] and browser.js( "document.querySelector( '.sviz-all' ).textContent" ) == "1"
+    tick( "B" ); assert "B" in browser.js( PLACES ) and browser.js( AWAY ) == []
+    browser.js( FIRST ); time.sleep( .3 ); assert browser.js( PLACES ) == p
+    page = base64.b64decode( browser.js( f"{ SAVED }( 'page', 'png', {{ scale: 2 }} )" ) ); w, h = browser.js( "( e => [ e.clientWidth, e.clientHeight ] )( document.querySelector( '.sviz-grid' ) )" )
+    assert [ int.from_bytes( page[ i : i + 4 ], "big" ) for i in ( 16, 20 ) ] == [ 2 * w, 2 * h ]
+    gif = base64.b64decode( browser.js( f"{ SAVED }( 'page', 'gif', {{}} )" ) ); assert gif[ :6 ] == b"GIF89a" and gif.count( b"\x21\xf9\x04\x04" ) == 4 and browser.said() == []
 
 
 def test_what_a_window_shows( tmp_path, browser, serve ):
-    four( tmp_path ); url = serve( tmp_path ); p = ready( browser, url ); away = "[ ...document.querySelectorAll( '.sviz-away button' ) ].map( b => b.textContent )"
+    four( tmp_path ); url = serve( tmp_path ); p = ready( browser, url )
     chosen = "( ( t, what ) => { const w = [ ...document.querySelectorAll( '.sviz-window' ) ].find( w => w.style.display !== 'none' && w.querySelector( '.sviz-title' ).textContent === t ); if ( !w.querySelector( '.sviz-panel' ) ) w.querySelector( '.sviz-title' ).click(); const s = w.querySelector( '[aria-label=shows]' ); s.value = [ ...s.options ].find( o => o.textContent === what ).value; s.onchange(); } )"
     seen = "[ ...document.querySelectorAll( '.sviz-window' ) ].filter( w => w.style.display !== 'none' ).map( w => w.querySelector( '.sviz-title' ).textContent + Math.round( w.getBoundingClientRect().x / 600 ) + Math.round( w.getBoundingClientRect().y / 400 ) ).sort()"
     assert browser.js( seen ) == [ "A00", "B10", "C01", "D11" ]
-    browser.js( chosen + "( 'B', 'C' )" ); time.sleep( .5 ); assert browser.js( seen ) == [ "A00", "C01", "C10", "D11" ] and browser.js( away ) == [ "+ B" ]      # another window on C, where B was
-    browser.js( chosen + "( 'D', 'B' )" ); time.sleep( .5 ); assert browser.js( seen ) == [ "A00", "B11", "C01", "C10" ] and browser.js( away ) == [ "+ D" ]      # B comes back, in the place of D
+    browser.js( chosen + "( 'B', 'C' )" ); time.sleep( .5 ); assert browser.js( seen ) == [ "A00", "C01", "C10", "D11" ] and browser.js( AWAY ) == [ "B" ]      # another window on C, where B was
+    browser.js( chosen + "( 'D', 'B' )" ); time.sleep( .5 ); assert browser.js( seen ) == [ "A00", "B11", "C01", "C10" ] and browser.js( AWAY ) == [ "D" ]      # B comes back, in the place of D
     again( browser ); assert browser.js( seen ) == [ "A00", "B11", "C01", "C10" ] and browser.said() == []
 
 
@@ -107,8 +131,8 @@ def test_in_a_text( tmp_path, browser, serve ):
 
 def test_icons_and_panel( tmp_path, browser, serve ):
     four( tmp_path ); p = ready( browser, serve( tmp_path ) ); seen = "[ ...document.querySelectorAll( '.sviz-window' ) ].map( w => [ ...w.querySelectorAll( '.sviz-icon' ) ].map( b => getComputedStyle( b ).display === 'none' ? 0 : +getComputedStyle( b ).opacity ).join( '' ) )"
-    browser.move( 600, 795 ); time.sleep( .4 ); assert browser.js( seen ) == [ "00" ] * 4                                        # only the titles
-    browser.move( p[ "A" ][ 0 ] + 200, p[ "A" ][ 1 ] + 200 ); time.sleep( .4 ); assert browser.js( seen ) == [ "01" ] + [ "00" ] * 3
+    browser.move( 600, 795 ); time.sleep( .4 ); assert browser.js( seen ) == [ "0" ] * 4 and browser.js( "+getComputedStyle( document.querySelector( '.sviz-foot .sviz-nav' ) ).opacity" ) == 1                                        # only the titles
+    browser.move( p[ "A" ][ 0 ] + 200, p[ "A" ][ 1 ] + 200 ); time.sleep( .4 ); assert browser.js( seen ) [ 1: ] == [ "0" ] * 3
     browser.js( TOOL + "( 0, 'large' )" ); time.sleep( .3 ); assert browser.js( PLACES )[ "A" ][ 2 ] == 1184
     browser.js( "window.dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Escape' } ) )" ); time.sleep( .3 ); assert browser.js( PLACES )[ "A" ] == p[ "A" ]
 

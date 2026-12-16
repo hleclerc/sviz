@@ -79,7 +79,7 @@ def test_seen_in_another_scene_later_on( tmp_path, browser, serve ):
     assert { "show": c.id, "in": b.id } in lines( tmp_path ); shown( browser, serve( tmp_path ), 2 )
     pixels = "[ ...document.querySelectorAll( '.sviz-scene canvas' ) ].map( c => c.getContext( '2d' ).getImageData( 0, 0, c.width, c.height ).data.reduce( ( n, v, i ) => n + ( i % 4 < 3 && v > 100 ), 0 ) )"
     n = browser.js( pixels ); assert n[ 0 ] > 1000 and abs( n[ 0 ] - n[ 1 ] ) < .02 * n[ 0 ]
-    assert browser.js( "getComputedStyle( document.querySelector( '.sviz-bar button' ) ).display" ) == "none" and browser.js( "document.querySelector( '.sviz-away' ).textContent" ) == "+ Later" and browser.said() == []
+    assert browser.js( "getComputedStyle( document.querySelector( '.sviz-bar button' ) ).display" ) == "none" and browser.js( "document.querySelector( '.sviz-all' ).textContent" ) == "1" and browser.said() == []
 
 
 def test_the_contour_of_a_cell_has_its_colour( tmp_path, browser, serve ):

@@ -4,9 +4,9 @@ A module is one JavaScript file, complete in itself: it imports nothing. `core` 
 
 | module | size | loaded when |
 |---|---|---|
-| `core` | 40 kB | always |
-| `desk` | 16 kB | the view has its own page: tiles, floating windows |
-| `export` | 12 kB | a panel is opened: PNG, GIF, WebM |
+| `core` | 45 kB | always |
+| `desk` | 17 kB | the view has its own page: tiles, floating windows |
+| `export` | 13 kB | a panel is opened: PNG, GIF, WebM |
 | `chart` | 25 kB | a chart appears |
 | `scene` | 103 kB | a scene appears: points, images, faces, cells, volumes |
 | `math` | 650 kB | a `\( … \)` appears in a text; KaTeX, its style and its fonts |
@@ -17,7 +17,7 @@ fills such a place.
 
 A **profile** loads modules from the start, with settings if need be: `View( profile = "report" )`, or `profile = { "chart": { "height": 240 } }`.
 
-The source of `scene` is cut in several files, put one after the other in the order of their names: `Module( path = a directory )`. Nothing else is done to them.
+The sources of `scene` and `desk` are cut in several files, put one after the other in the order of their names: `Module( path = a directory )`. Nothing else is done to them.
 
 All the scenes of a page are drawn by one WebGL context, then copied to their windows: a browser gives few of them. The same item in two windows is on the card once.
 

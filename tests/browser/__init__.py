@@ -62,9 +62,17 @@ class Browser:
         self._do( "mouse", events = [ { "type": "mouseMove", "x": round( x ), "y": round( y ) } ] )
 
     def drag( self, x0, y0, x1, y1 ):
-        at = lambda kind, x, y, **more: { "type": kind, "x": round( x ), "y": round( y ), **more }
-        left = { "button": "left", "clickCount": 1 }
-        self._do( "mouse", events = [ at( "mouseMove", x0, y0 ), at( "mouseDown", x0, y0, **left ), at( "mouseMove", ( x0 + x1 ) / 2, y1, **left ), at( "mouseMove", x1, y1, **left ), at( "mouseUp", x1, y1, **left ) ] )
+        self.hold( x0, y0, x1, y1 ); self.let_go( x1, y1 )
+
+    def hold( self, x0, y0, x1, y1 ):
+        """what is at `x0`, `y0` taken to `x1`, `y1`, the button still down"""
+        self._mouse( ( "mouseMove", x0, y0 ), ( "mouseDown", x0, y0 ), ( "mouseMove", ( x0 + x1 ) / 2, y1 ), ( "mouseMove", x1, y1 ) )
+
+    def let_go( self, x, y ):
+        self._mouse( ( "mouseUp", x, y ) )
+
+    def _mouse( self, *events ):
+        self._do( "mouse", events = [ { "type": kind, "x": round( x ), "y": round( y ), "button": "left", "clickCount": 1 } for kind, x, y in events ] )
 
     def close( self ):
         self.process.stdin.close()
