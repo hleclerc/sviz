@@ -179,7 +179,7 @@ def test_the_wheel_is_for_the_page_until_the_switch_is_on( tmp_path, browser, se
     inside( NAV + "[ 1 ].click()" )                                                     # one switch for the page
     assert inside( WHEEL + "( {} )" ) and inside( WHEEL + "( { ctrlKey: true } )" )
     inside( NAV + "[ 0 ].click()" ); assert not inside( WHEEL + "( {} )" )
-    inside( "document.querySelector( '.sviz-set' ).click()" ); inside( "document.querySelector( '[data-tool=large]' ).click()" ); assert inside( WHEEL + "( {} )" )      # it fills the page
+    inside( "document.querySelector( '.sviz-title' ).click()" ); inside( "document.querySelector( '[data-tool=large]' ).click()" ); assert inside( WHEEL + "( {} )" )      # it fills the page
 
 
 def test_values_and_names( tmp_path, browser, serve ):
@@ -191,7 +191,7 @@ def test_values_and_names( tmp_path, browser, serve ):
     x0, y0, W, H = browser.js( PLACE + "( 0 )" ); scale = min( W / 2.8, H / 1.8 ) * .96
     colour = lambda x, y: browser.js( f"{ PIXEL }( 0, { W / 2 + ( x - 1 ) * scale }, { H / 2 - ( y - .5 ) * scale } )" )
     assert apart( colour( 0, 0 ), [ 53, 95, 141 ] ) < 8 and apart( colour( 0, 1 ), [ 253, 231, 37 ] ) < 8 and colour( 2, 0 ) == [ 0, 255, 0 ]
-    browser.js( "document.querySelector( '.sviz-set' ).click()" ); browser.js( "document.querySelectorAll( '.sviz-names button' )[ 1 ].click()" ); time.sleep( .3 )
+    browser.js( "document.querySelector( '.sviz-title' ).click()" ); browser.js( "document.querySelectorAll( '.sviz-names button' )[ 1 ].click()" ); time.sleep( .3 )
     assert colour( 2, 0 ) == [ 0, 0, 0 ]
     browser.js( "( e => { e.value = ''; e.onchange(); } )( document.querySelector( '.sviz-panel select' ) )" ); time.sleep( .3 )
     assert apart( colour( 0, 0 ), [ 0x33, 0x8c, 0xed ] ) < 3                   # its own colour
@@ -259,7 +259,7 @@ def test_a_shared_camera_and_a_cut_of_ones_own( tmp_path, browser, serve ):
         a = view.scene( cut = True ); c = a.cloud( color = "#fff" ); c.set( [ [ 0, 0, 0 ] ], radius = 1 )
         view.scene( items = [ c ], camera = a ); view.scene( items = [ c ], camera = a, cut = False )
     shown( browser, serve( tmp_path ), 3 )
-    browser.js( "document.querySelectorAll( '.sviz-set' ).forEach( b => b.click() )" )
+    browser.js( "document.querySelectorAll( '.sviz-title' ).forEach( b => b.click() )" )
     assert browser.js( "[ ...document.querySelectorAll( '.sviz-panel button' ) ].filter( b => b.textContent === 'cut' ).map( b => b.getAttribute( 'aria-pressed' ) )" ) == [ "true", "true", "false" ]
 
 
@@ -270,7 +270,7 @@ def test_the_cut_opens_the_balls( tmp_path, browser, serve ):
     shown( browser, serve( tmp_path ) )
     x, y, W, H = browser.js( PLACE + "( 0 )" ); middle = f"{ PIXEL }( 0, { W / 2 }, { H / 2 + 12 } )"
     assert browser.js( middle )[ 1 ] > 120 and browser.js( middle )[ 0 ] < 60      # the inner ball, through the corner taken away
-    browser.js( "document.querySelector( '.sviz-set' ).click()" ); browser.js( "[ ...document.querySelectorAll( '.sviz-panel button' ) ].find( b => b.textContent === 'cut' ).click()" ); time.sleep( .3 )
+    browser.js( "document.querySelector( '.sviz-title' ).click()" ); browser.js( "[ ...document.querySelectorAll( '.sviz-panel button' ) ].find( b => b.textContent === 'cut' ).click()" ); time.sleep( .3 )
     assert browser.js( middle )[ 0 ] > 120 and browser.js( middle )[ 1 ] < 90
 
 

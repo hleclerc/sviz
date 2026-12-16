@@ -65,7 +65,7 @@ def test_hidden_and_grouped( tmp_path, browser, serve ):
         s = view.scene( "S" ); s.image( "im", corners = ( [ 0, 0 ], [ 1, 1 ] ), shown = False ).set( np.ones( ( 4, 4 ) ) )
         s.cloud( "both", shown = False ).set( [ [ 0, 0 ], [ 1, 1 ] ] ); s.edges( "both", shown = False ).set( [ [ 0, 0 ], [ 1, 1 ] ] ); s.cloud( "seen" ).set( [ [ .5, .2 ] ], radius = .1 )
     shown( browser, serve( tmp_path ) ); seen = "[ ...window.svizView.frames.values() ][ 0 ].module && document.querySelector( '.sviz-scene canvas' )"
-    browser.js( "document.querySelector( '.sviz-set' ).click()" ); names = "[ ...document.querySelectorAll( '.sviz-names button' ) ].map( b => [ b.textContent, b.getAttribute( 'aria-pressed' ) ] )"
+    browser.js( "document.querySelector( '.sviz-title' ).click()" ); names = "[ ...document.querySelectorAll( '.sviz-names button' ) ].map( b => [ b.textContent, b.getAttribute( 'aria-pressed' ) ] )"
     assert browser.js( names ) == [ [ "im", "false" ], [ "both", "false" ], [ "seen", "true" ] ]
     line = "( c => { const a = c.getContext( '2d' ).getImageData( c.width / 2 - 3, c.height / 2 - 3, 6, 6 ).data; return Math.max( ...a.filter( ( _, i ) => i % 4 < 3 ) ); } )( document.querySelector( '.sviz-scene canvas' ) )"
     assert browser.js( line ) == 0; browser.js( "document.querySelectorAll( '.sviz-names button' )[ 1 ].click()" ); time.sleep( .3 ); assert browser.js( line ) > 100 and browser.said() == []

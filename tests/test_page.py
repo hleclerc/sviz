@@ -70,7 +70,7 @@ def test_tooltip_log_table_zoom( tmp_path, browser, serve ):
     button = "[ ...document.querySelectorAll( '.sviz-window button' ) ].find( b => b.textContent === %r )"
     ticks = "[ ...document.querySelectorAll( '.sviz-plot svg text[text-anchor=end]' ) ].map( t => +t.textContent )"
     assert min( browser.js( ticks ) ) > 0
-    browser.js( "document.querySelector( '.sviz-set' ).click()" )
+    browser.js( "document.querySelector( '.sviz-title' ).click()" )
     browser.js( button % "log" + ".click()" )
     browser.until( f"{ ticks }.includes( 0 )" )
     browser.drag( x + w * .7, y + h / 2, x + w * .9, y + h / 2 )

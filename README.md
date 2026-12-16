@@ -66,11 +66,15 @@ every title, name and label.
 
 ## In the page
 
-Over a window, its title; with the pointer in it, two icons at the right: the panel, where everything that can be set is, and the switch that gives the wheel to the windows or to the page.
+Over a window, its title, then the names of its curves or its scales of colours. A click on the title opens the panel, where everything that can be set is; at its top, the choice of what the window shows.
+With the pointer in the window, an icon at the right: the switch that gives the wheel, the pinch and the fingers to the windows or to the page.
+
+- **In a scene**, a drag turns ( in 2D: moves ); with Shift or the right button, it moves; a double click shows the whole. With the switch on, the wheel moves, a pinch or Ctrl + wheel gets closer.
+- **In a chart**, a drag sideways zooms, a double click shows the whole. With the switch on, a pinch or Ctrl + wheel zooms, the wheel moves.
 
 - **The windows move** by their title: onto the middle of another one, in its place; near an edge, half of it; nearer still, beside its whole row or column; at the edge of the page, the whole height or width.
-  The gap between two of them sets their sizes. From the panel, a window is made large, floats, is put away, is duplicated ( another point of view, another field ), or shows something else. The browser keeps all this; `View( layout = [ [ "Balls", "Object" ], "Loss" ] )` says the start, `layout = False` a plain grid.
-- **A scale of colours** moves too, and a click on it chooses the field, the colours and their range; another click closes that.
+  The gap between two of them sets their sizes. From the panel, a window is made large, floats, is put away, or is duplicated ( another point of view, another field ). The browser keeps all this; `View( layout = [ [ "Balls", "Object" ], "Loss" ] )` says the start, `layout = False` a plain grid.
+- **A scale of colours** goes from the title to anywhere over its scene, and back when it is dropped on the title; a click on it chooses the field, the colours and their range; another click closes that.
 - **Saved from the panel**: PNG at one, two or four times the size; SVG and CSV for a chart; GIF or WebM along an axis of instants.
 
 ## Light, dark

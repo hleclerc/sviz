@@ -12,7 +12,8 @@ import pytest
 import sviz
 
 PLACES = "Object.fromEntries( [ ...document.querySelectorAll( '.sviz-window' ) ].filter( w => w.style.display !== 'none' ).map( w => [ w.querySelector( '.sviz-title' ).textContent, ( r => [ r.x, r.y, r.width, r.height ] )( w.getBoundingClientRect() ) ] ) )"
-TOOL   = "( ( k, t ) => { const w = document.querySelectorAll( '.sviz-window' )[ k ]; if ( !w.querySelector( '.sviz-panel' ) ) w.querySelector( '.sviz-set' ).click(); w.querySelector( `[data-tool=${ t }]` ).click(); } )"
+BOX    = "( r => [ r.x, r.y, r.width, r.height ] )( document.querySelector( '%s' ).getBoundingClientRect() )"
+TOOL   = "( ( k, t ) => { const w = document.querySelectorAll( '.sviz-window' )[ k ]; if ( !w.querySelector( '.sviz-panel' ) ) w.querySelector( '.sviz-title' ).click(); w.querySelector( `[data-tool=${ t }]` ).click(); } )"
 SHOWN  = "[ ...document.querySelectorAll( '.sviz-scene' ) ].every( e => e.dataset.settled === 'true' ) && document.querySelectorAll( '.sviz-scene' ).length === %d && document.querySelectorAll( '.sviz-plot svg path' ).length >= %d"
 SAVED  = """( async ( k, kind, o ) => { const pin = JSON.parse( document.getElementById( 'sviz' ).textContent ), url = f => new URL( 'modules/' + pin.modules[ f ].file, document.baseURI ).href, { made } = await import( url( 'export' ) ), all = [ ...window.svizView.frames.values() ];
     const b = await made( all[ k ], kind, { scale: 1, axis: 0, say() { }, ...o } ), a = new Uint8Array( await b.arrayBuffer() ); let t = ''; for ( let i = 0; i < a.length; i += 8192 ) t += String.fromCharCode( ...a.subarray( i, i + 8192 ) ); return btoa( t ); } )"""
@@ -57,7 +58,7 @@ def test_float_away_twin( tmp_path, browser, serve ):
     four( tmp_path, layout = [ [ "C", "A" ], "D" ] ); url = serve( tmp_path ); p = ready( browser, url )
     assert p[ "C" ][ 0 ] < p[ "A" ][ 0 ] and p[ "C" ][ 1 ] == p[ "A" ][ 1 ] < p[ "D" ][ 1 ] < p[ "B" ][ 1 ] and p[ "D" ][ 2 ] > 1100
     browser.js( TOOL + "( 2, 'float' )" ); time.sleep( .3 ); q = browser.js( PLACES ); assert q[ "A" ][ 2 ] > 1100 and q[ "C" ][ 2 ] < 500      # C floats
-    browser.js( "document.querySelectorAll( '.sviz-window' )[ 2 ].querySelector( '.sviz-set' ).click()" )
+    browser.js( "document.querySelectorAll( '.sviz-window' )[ 2 ].querySelector( '.sviz-title' ).click()" )
     browser.drag( q[ "C" ][ 0 ] + 18, q[ "C" ][ 1 ] + 16, q[ "C" ][ 0 ] + 318, q[ "C" ][ 1 ] + 116 ); time.sleep( .3 ); r = browser.js( PLACES )
     assert [ round( b - a ) for a, b in zip( q[ "C" ], r[ "C" ] ) ] == [ 300, 100, 0, 0 ] and r[ "A" ] == q[ "A" ]
     browser.js( TOOL + "( 3, 'away' )" ); time.sleep( .3 ); assert "D" not in browser.js( PLACES )
@@ -82,7 +83,7 @@ def test_beside_a_tile_a_group_or_all( tmp_path, browser, serve ):
 
 def test_what_a_window_shows( tmp_path, browser, serve ):
     four( tmp_path ); url = serve( tmp_path ); p = ready( browser, url ); away = "[ ...document.querySelectorAll( '.sviz-away button' ) ].map( b => b.textContent )"
-    chosen = "( ( t, what ) => { const w = [ ...document.querySelectorAll( '.sviz-window' ) ].find( w => w.style.display !== 'none' && w.querySelector( '.sviz-title' ).textContent === t ); if ( !w.querySelector( '.sviz-panel' ) ) w.querySelector( '.sviz-set' ).click(); const s = w.querySelector( '[aria-label=shows]' ); s.value = [ ...s.options ].find( o => o.textContent === what ).value; s.onchange(); } )"
+    chosen = "( ( t, what ) => { const w = [ ...document.querySelectorAll( '.sviz-window' ) ].find( w => w.style.display !== 'none' && w.querySelector( '.sviz-title' ).textContent === t ); if ( !w.querySelector( '.sviz-panel' ) ) w.querySelector( '.sviz-title' ).click(); const s = w.querySelector( '[aria-label=shows]' ); s.value = [ ...s.options ].find( o => o.textContent === what ).value; s.onchange(); } )"
     seen = "[ ...document.querySelectorAll( '.sviz-window' ) ].filter( w => w.style.display !== 'none' ).map( w => w.querySelector( '.sviz-title' ).textContent + Math.round( w.getBoundingClientRect().x / 600 ) + Math.round( w.getBoundingClientRect().y / 400 ) ).sort()"
     assert browser.js( seen ) == [ "A00", "B10", "C01", "D11" ]
     browser.js( chosen + "( 'B', 'C' )" ); time.sleep( .5 ); assert browser.js( seen ) == [ "A00", "C01", "C10", "D11" ] and browser.js( away ) == [ "+ B" ]      # another window on C, where B was
@@ -99,28 +100,38 @@ def test_in_a_text( tmp_path, browser, serve ):
     view = sviz.View( tmp_path, embedded = True ); c = view.chart( "C" ); c.line( "c" ).set( [ 0, 1 ], [ 1, 2 ], err = [ 0, 1 ] ); s = view.scene( "S", height = 150 ); s.cloud( "b" ).set( [ [ 0, 0, 0 ], [ 1, 1, 1 ] ], radius = .4 )
     ( tmp_path / "index.html" ).write_text( f"<meta charset=utf-8><body><p>text</p>{ c.place() }{ s.place() }<p>more</p>{ view.head() }" ); view.close(); p = ready( browser, serve( tmp_path ), 1, width = 900, height = 700 )
     title = browser.js( "( r => [ r.x, r.y ] )( document.querySelectorAll( '.sviz-title' )[ 1 ].getBoundingClientRect() )" ); browser.drag( title[ 0 ] + 8, title[ 1 ] + 8, title[ 0 ] + 10, title[ 1 ] - 200 ); time.sleep( .3 ); assert browser.js( PLACES ) == p
-    browser.js( "document.querySelectorAll( '.sviz-set' )[ 1 ].click()" ); time.sleep( .2 ); panel = "document.querySelector( '.sviz-panel' )"
-    assert browser.js( panel + ".querySelectorAll( '.sviz-tool' ).length" ) == 1 and browser.js( panel + ".clientHeight" ) > 300                # past a low window, not cut by it
+    browser.js( "document.querySelectorAll( '.sviz-title' )[ 1 ].click()" ); time.sleep( .2 ); panel = "document.querySelector( '.sviz-panel' )"
+    assert browser.js( panel + ".querySelectorAll( '.sviz-tool' ).length" ) == 1 and browser.js( panel + ".clientHeight" ) > 250                # past a low window, not cut by it
     assert browser.js( f"( r => r.bottom <= innerHeight )( { panel }.getBoundingClientRect() )" ) and browser.said() == []
 
 
 def test_icons_and_panel( tmp_path, browser, serve ):
     four( tmp_path ); p = ready( browser, serve( tmp_path ) ); seen = "[ ...document.querySelectorAll( '.sviz-window' ) ].map( w => [ ...w.querySelectorAll( '.sviz-icon' ) ].map( b => getComputedStyle( b ).display === 'none' ? 0 : +getComputedStyle( b ).opacity ).join( '' ) )"
-    browser.move( 600, 795 ); time.sleep( .4 ); assert browser.js( seen ) == [ "000" ] * 4                                        # only the titles
-    browser.move( p[ "A" ][ 0 ] + 200, p[ "A" ][ 1 ] + 200 ); time.sleep( .4 ); assert browser.js( seen ) == [ "011" ] + [ "000" ] * 3
+    browser.move( 600, 795 ); time.sleep( .4 ); assert browser.js( seen ) == [ "00" ] * 4                                        # only the titles
+    browser.move( p[ "A" ][ 0 ] + 200, p[ "A" ][ 1 ] + 200 ); time.sleep( .4 ); assert browser.js( seen ) == [ "01" ] + [ "00" ] * 3
     browser.js( TOOL + "( 0, 'large' )" ); time.sleep( .3 ); assert browser.js( PLACES )[ "A" ][ 2 ] == 1184
     browser.js( "window.dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Escape' } ) )" ); time.sleep( .3 ); assert browser.js( PLACES )[ "A" ] == p[ "A" ]
 
 
 def test_scales_move_and_choose( tmp_path, browser, serve ):
     four( tmp_path ); ready( browser, serve( tmp_path ) ); bar = "( r => [ r.x, r.y, r.width, r.height ] )( document.querySelector( '.sviz-scale' ).getBoundingClientRect() )"; text = "document.querySelector( '.sviz-scale' ).textContent"
-    x, y, w, h = browser.js( bar ); browser.drag( x + 20, y + h / 2, x + 220, y + h / 2 - 150 ); time.sleep( .3 ); q = browser.js( bar )
-    assert abs( q[ 0 ] - x - 200 ) < 1 and abs( q[ 1 ] - y + 150 ) < 1 and not browser.js( "!!document.querySelector( '.sviz-panel' )" )
+    x, y, w, h = browser.js( bar ); browser.drag( x + 20, y + h / 2, x + 220, y + h / 2 + 150 ); time.sleep( .3 ); q = browser.js( bar )
+    assert abs( q[ 0 ] - x - 200 ) < 1 and abs( q[ 1 ] - y - 150 ) < 1 and not browser.js( "!!document.querySelector( '.sviz-panel' )" )
     browser.js( "document.querySelector( '.sviz-scale' ).dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Enter', bubbles: true } ) )" )
     assert browser.js( text ).endswith( "z" ); browser.js( "( e => { e.value = '=w'; e.onchange(); } )( document.querySelector( '.sviz-panel select' ) )" ); browser.until( f"{ text }.endsWith( 'w' )" )
     x, y, w, h = browser.js( bar ); click = lambda: ( browser.drag( x + 20, y + h / 2, x + 21, y + h / 2 ), time.sleep( .2 ) ); click(); assert not browser.js( "!!document.querySelector( '.sviz-panel' )" )      # a click on it again closes it
     click(); assert browser.js( "!!document.querySelector( '.sviz-panel' )" )
-    browser.drag( 300, 200, 302, 200 ); time.sleep( .2 ); assert not browser.js( "!!document.querySelector( '.sviz-panel' )" ) and browser.said() == []      # a click elsewhere closes it
+    browser.drag( 560, 380, 562, 380 ); time.sleep( .2 ); assert not browser.js( "!!document.querySelector( '.sviz-panel' )" )      # a click elsewhere closes it
+    x, y, w, h = browser.js( bar ); title = browser.js( BOX % ".sviz-title" ); browser.drag( x + 20, y + h / 2, title[ 0 ] + title[ 2 ] + 60, title[ 1 ] + 6 ); time.sleep( .3 )
+    assert browser.js( "!!document.querySelector( '.sviz-head .sviz-scale' )" ) and browser.said() == []      # dropped beside the title, it is a part of it again
+
+
+def test_the_title_opens_the_panel( tmp_path, browser, serve ):
+    four( tmp_path ); before = ready( browser, serve( tmp_path ) ); open_ = "!!document.querySelector( '.sviz-panel' )"; x, y, w, h = browser.js( BOX % ".sviz-title" )
+    click = lambda: ( browser.drag( x + 8, y + 8, x + 9, y + 8 ), time.sleep( .25 ) )
+    click(); assert browser.js( open_ ) and browser.js( "document.querySelector( '.sviz-grip select' ).selectedOptions[ 0 ].textContent" ) == "A"; click(); assert not browser.js( open_ )
+    browser.drag( x + 8, y + 8, x + 8, y + 160 ); time.sleep( .3 ); assert not browser.js( open_ )      # moving it opens nothing
+    scale, title = browser.js( BOX % ".sviz-head .sviz-scale" ), browser.js( BOX % ".sviz-title" ); assert scale[ 0 ] >= title[ 0 ] + title[ 2 ] and abs( scale[ 1 ] - title[ 1 ] ) < 6 and browser.said() == []
 
 
 def test_what_is_saved( tmp_path, browser, serve ):
