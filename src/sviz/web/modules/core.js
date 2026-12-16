@@ -23,6 +23,7 @@ const CSS = `
   --sviz-1:#338ced;--sviz-2:#e76624;--sviz-3:#00a888;--sviz-4:#d28e05;--sviz-5:#e24d8b;--sviz-6:#0aac23;--sviz-7:#9887ef;--sviz-8:#eb6263}
 .sviz-page{box-sizing:border-box;min-height:100%;height:100%;display:flex;flex-direction:column;gap:8px;padding:8px}
 .sviz-grid{flex:1;min-height:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));grid-auto-rows:minmax(260px,1fr)}
+@media (min-width:914px) and (max-width:1362px){.sviz-grid>:last-child:nth-child(2n+3){grid-column:1/-1}}
 .sviz-window{box-sizing:border-box;min-width:0;display:flex;flex-direction:column;border:1px solid var(--sviz-line);border-radius:8px;background:var(--sviz-bg);color:var(--sviz-fg);
   font:13px/1.4 -apple-system,system-ui,sans-serif;position:relative}
 .sviz-window.large{position:fixed;inset:8px;z-index:8;height:auto} .sviz-large{margin-left:auto!important}

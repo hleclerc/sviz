@@ -18,7 +18,7 @@ page asks for what follows what it has ( `Range: bytes=N-` ); a server without r
 | `{"id":1,"window":"chart","title":"…", …options}` | a window, of this kind |
 | `{"id":2,"item":"line","of":1,"name":"…", …options}` | an item, in the window 1 |
 | `{"to":2,"add":…}` | the last state of the item 2 gets longer |
-| `{"to":2,"set":…,"at":3}` | a new state, seen from the instant 3 on; without `at`, always |
+| `{"to":2,"set":…,"at":3}` | a new state, seen from the instant 3 on; without `at`, always. `[0.1,30]` with two axes, `[0.1,null]` where the second one does not matter |
 | `{"end":true}` | nothing more will come |
 
 Options that are off, empty or not given are not written.
@@ -28,6 +28,28 @@ For `line` and `points`, `add` is one sample `[ x, y ]` or `[ x, y, low, high ]`
 little endian, written before the line that names them. `null` is a value that is not finite.
 
 A program that is killed writes no `end`. The page then says for how long the journal has been silent, from the dates the server gives.
+
+A window may say `"items":[2,5]`: items of other windows, seen there too.
+
+### Which state is seen
+
+Among the states that are after the instant shown on no axis, the last one, the first axis deciding first. A state without `at` comes before all the others.
+
+### Scenes
+
+| item | `set` ( and `add`, for a cloud ) |
+|---|---|
+| `cloud` | `position` [ n, d ], `radius` a number or [ n ], `matrix` [ n, 4 ] ( the ellipses, row by row ) |
+| `edges` | `position`, `edge` [ m, 2 ] |
+| `faces` | `position`, `corner` [ k ]: the positions of the corners of every face, one after the other; `start` [ faces + 1 ]: where each one begins |
+| `cells` | `direction` [ m, d ], `offset` [ m ]: `direction · x <= offset`; `start` [ cells + 1 ] |
+| `image`, `volume` | `values`, the last direction the fastest, in the unit `unit`; -2 where there is none. `[ nx, ny, 3 ]` bytes: a photograph. `through`: the largest sum of a volume along an axis |
+
+and for the four first ones `color` [ n, 4 ] bytes, `fields` { name: [ n ] }, `range` { name: [ low, high ] } without the extreme values, `box` [ lowest, highest corner ]. The page frames a scene,
+and scales its colours over all the instants, from `box` and `range` alone: it only loads the arrays of what it shows, and forgets the oldest ones.
+
+An array is nested lists, or `{"file":…,"type":…,"shape":[…]}`, of type `f8`, `f4`, `f2`, `i4`, `u2` or `u1`. With `"pack":true`, the file is deflated, after the first byte of every number, then the second, and so on. With
+`lo` and `step`, the numbers are `lo + step × code`, column by column, and the code 65535 is not a number.
 
 ## Written again
 

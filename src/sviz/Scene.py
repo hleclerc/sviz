@@ -16,9 +16,9 @@ class Scene( Window ):
     """Points, images, edges, faces, cells and volumes, in 2D or in 3D: what is put in it says which.
 
     items    items of other scenes of the view, seen here too
-    camera   another scene, whose point of view and cut are shared by this one; or where to start from: a dict with any of `toward` ( the
+    camera   another scene, whose point of view is shared by this one, and the cut too unless `cut` is said; or where to start from: a dict with any of `toward` ( the
              direction one looks in ), `up`, `target`, `distance`, `parallel` ( True: no perspective )
-    cut      3D: a corner taken away when the page opens, to see inside. True: from the middle; [ x, y, z ]: from there
+    cut      3D: a corner taken away when the page opens, to see inside. True: from the middle; [ x, y, z ]: from there; False: none
     octant   the sides of the corner taken away, one sign per axis: "+++" is x, y and z above `cut`
     show     the balls of a cloud that has a density, and the volumes: "spheres", on the faces of the "cut" ( in 2D, in the plane ), or summed along
              the lines of sight, "through"
@@ -45,7 +45,7 @@ class Scene( Window ):
                 raise ValueError( f"camera: { sorted( unknown ) } is not known" )
             camera = { k: [ float( c ) for c in v ] if hasattr( v, "__len__" ) else v if isinstance( v, bool ) else float( v ) for k, v in camera.items() }
         super().__init__( view, title, items = [ i.id for i in items ] or None, camera = camera,
-            cut = cut if cut is None or isinstance( cut, bool ) else [ float( c ) for c in cut ], octant = None if octant == "+++" else octant,
+            cut = cut if cut is None or isinstance( cut, bool ) else [ float( c ) for c in cut ], octant = None if octant == "+++" else octant, uncut = cut is False and isinstance( camera, int ),
             show = None if show == "spheres" else show, source = source, top = None if top is None else float( top ), smooth = smooth,
             background = background, height = height )
 

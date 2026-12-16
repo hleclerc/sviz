@@ -7,7 +7,7 @@ const CSS = `
 .sviz-window select{font:12px -apple-system,system-ui,sans-serif;color:var(--sviz-fg);background:var(--sviz-panel);border:1px solid var(--sviz-line);border-radius:5px;padding:1px 4px;margin:0;max-width:14em}
 .sviz-group{display:inline-flex} .sviz-window .sviz-group button{border-radius:0;margin-left:-1px} .sviz-window .sviz-group button:first-child{border-radius:5px 0 0 5px} .sviz-window .sviz-group button:last-child{border-radius:0 5px 5px 0} .sviz-window .sviz-group button[aria-pressed=true]{position:relative;z-index:1}
 .sviz-scales{position:absolute;left:10px;bottom:8px;display:flex;flex-direction:column;gap:5px;font-size:12px;pointer-events:none;font-variant-numeric:tabular-nums} .sviz-scales div{display:flex;align-items:center;gap:7px;color:var(--sviz-fg);text-shadow:0 0 3px var(--sviz-bg),0 0 3px var(--sviz-bg)} .sviz-scales i{width:110px;height:9px;border-radius:2px}
-.sviz-panel{position:absolute;right:8px;top:6px;z-index:3;display:none;flex-direction:column;gap:6px;width:270px;max-width:calc(100% - 16px);max-height:calc(100% - 12px);overflow:auto;box-sizing:border-box;padding:10px 12px;background:var(--sviz-panel);border:1px solid var(--sviz-line);border-radius:8px;font-size:12px}
+.sviz-panel{position:absolute;right:8px;top:6px;z-index:3;display:none;flex-direction:column;gap:6px;width:270px;max-width:calc(100% - 16px);max-height:calc(100% - 12px);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--sviz-line) transparent;box-sizing:border-box;padding:10px 12px;background:var(--sviz-panel);border:1px solid var(--sviz-line);border-radius:8px;font-size:12px}
 .sviz-panel label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0;color:var(--sviz-fg);font-size:12px} .sviz-panel input[type=range]{width:120px;accent-color:var(--sviz-accent);margin:0} .sviz-panel input[type=checkbox]{accent-color:var(--sviz-accent);margin:0}
 .sviz-panel input[type=number]{width:72px;font:12px -apple-system,system-ui,sans-serif;color:var(--sviz-fg);background:var(--sviz-bg);border:1px solid var(--sviz-line);border-radius:5px;padding:1px 4px} .sviz-panel p{margin:4px 0 0;color:var(--sviz-dim)}
 .sviz-value{position:absolute;z-index:2;display:none;pointer-events:none;white-space:pre;background:var(--sviz-panel);border:1px solid #3a3a3a;border-radius:6px;padding:4px 8px;color:var(--sviz-fg);font-size:12px;font-variant-numeric:tabular-nums}
@@ -16,21 +16,21 @@ let styled = false;
 const rigs = new Map();                      // of each window: the point of view and the cut, which several may share
 const short = (v, p = 4) => { const a = Math.abs(v); return v === 0 ? "0" : a >= 1e5 || a < 1e-3 ? (+v.toPrecision(p)).toExponential() : String(+v.toPrecision(p)); };
 
+const cutOf = o => ({ on: !!o.cut, at: Array.isArray(o.cut) ? o.cut.slice() : [0, 0, 0], moved: Array.isArray(o.cut), side: [...(o.octant || "+++")].map(c => c === "+" ? 1 : -1) });
 function rigOf(w) {
-  const other = typeof w.options.camera === "number" && rigs.get(w.options.camera), o = w.options, rig = other || { scenes: new Set(), camera: null, dims: 0, axes: [0, 1, -1], slice: [], box: new Box(), key: "",
-    start: typeof o.camera === "object" && o.camera || {}, cut: { on: !!o.cut, at: Array.isArray(o.cut) ? o.cut.slice() : [0, 0, 0], moved: Array.isArray(o.cut), side: [...(o.octant || "+++")].map(c => c === "+" ? 1 : -1) }, waiting: false };
+  const o = w.options, rig = typeof o.camera === "number" && rigs.get(o.camera) || { scenes: new Set(), camera: null, dims: 0, axes: [0, 1, -1], slice: [], box: new Box(), key: "", start: typeof o.camera === "object" && o.camera || {}, cut: cutOf(o), waiting: false };
   rigs.set(w.id, rig);
   return rig;
 }
 
 export function open(w) {
-  const { view, clock } = w, words = WORDS[view.lang], options = { ...w.settings, ...w.options }, rig = rigOf(w), things = [], element = view.element;
+  const { view, clock } = w, words = WORDS[view.lang], options = { ...w.settings, ...w.options }, rig = rigOf(w), cut = typeof options.camera === "number" && (options.cut !== undefined || options.uncut) ? cutOf(options) : rig.cut, things = [], element = view.element;
   if (!styled) { styled = true; element("style", "", document.head, CSS); }
   if (options.smooth) clock.smooth = true;
   const button = (name, parent, click) => { const b = element("button", "", parent, name); b.type = "button"; b.onclick = click; return b; };
   const select = (parent, choices, value, change) => { const e = element("select", "", parent); for (const [v, name] of choices) element("option", "", e, name).value = v; e.value = value; e.onchange = () => { change(e.value); update(); }; return e; };
 
-  const names = element("div", "sviz-names", w.tools), bar = element("span", "sviz-group", w.tools), bWhole = button(words.whole, w.tools, () => { whole(); rig.refresh(); }), bCut = button(words.cut, w.tools, () => { rig.cut.on = !rig.cut.on; rig.refresh(); });
+  const names = element("div", "sviz-names", w.tools), bar = element("span", "sviz-group", w.tools), bWhole = button(words.whole, w.tools, () => { whole(); rig.refresh(); }), bCut = button(words.cut, w.tools, () => { cut.on = !cut.on; rig.refresh(); });
   const bSet = button("⚙", w.tools, () => { panel.style.display = panel.style.display === "flex" ? "none" : "flex"; fill(); }); bSet.title = words.settings; bSet.setAttribute("aria-label", words.settings);
   const box = element("div", "sviz-scene", w.body), canvas = element("canvas", "", box), scales = element("div", "sviz-scales", box), panel = element("div", "sviz-panel", box), tip = element("div", "sviz-value", box), ink = canvas.getContext("2d");
   const height = options.height || (view.pin.embedded ? 420 : 0); if (height) { box.classList.add("fixed"); box.style.height = height + "px"; }
@@ -39,7 +39,7 @@ export function open(w) {
   const s = {
     options, things: [], look: { size: 1, dot: 3, opacity: 1, hidden: "ghost", relief: true, contact: true, byDepth: false, show: options.show || "spheres", source: options.source || null, top: 0, lines: true, rims: false, box: true },
     field: null, scale: "here", typed: [0, 1], range: null, ramp: "viridis", top: {}, phase: 0, settled: false, background: [0, 0, 0, 1], dark: true, ratio: 1,
-    get camera() { return rig.camera; }, get cut() { return rig.cut; }, get box() { return rig.box; }, get flat() { return rig.dims < 3; },
+    get camera() { return rig.camera; }, cut, get box() { return rig.box; }, get flat() { return rig.dims < 3; },
     mapOf: t => t.item.options.map || "grey",
     rangeOf(t) { const r = t.item.options.between || (s.scale === "ever" ? everOf(t.item) : t.made.range) || [0, 1]; return !t.item.options.between && s.mapOf(t) === "coolwarm" ? even(r) : r[1] > r[0] ? r : [r[0], r[0] + 1]; },
     again() { last = null; draw(); },
@@ -73,7 +73,7 @@ export function open(w) {
       return count();
     }
     const b = all.reduce((x, a) => x.join(a.b), new Box()); if (b.empty) b.add([-1, -1, dims > 2 ? -1 : 0], [1, 1, dims > 2 ? 1 : 0]);
-    rig.box = b; if (!rig.cut.moved) rig.cut.at = b.centre;
+    rig.box = b; 
     if (!rig.camera) rig.camera = new Camera(dims < 3, rig.start);
     if (b.key !== rig.key || !rig.camera.box) { rig.key = b.key; if (!rig.camera.touched) whole(); }
   }
@@ -87,6 +87,7 @@ export function open(w) {
   };
   const early = state => { for (const p of state ? partsOf(state) : []) for (const v of [...Object.entries(p).filter(([k]) => k !== "fields").map(e => e[1]), p.fields && p.fields[s.field]]) if (v && v.file) view.array(v, true); };
   function look() {
+    if (!cut.moved) cut.at = rig.box.centre;
     const seen = []; s.settled = true; s.phase = clock.smooth ? clock.phase : 0;
     for (const t of things) {
       if (t.hidden) continue;
@@ -121,7 +122,7 @@ export function open(w) {
     card.room(W, H); const { all, sums } = paint(s, W, H);
     ink.imageSmoothingEnabled = scale < 1; ink.drawImage(card.canvas, 0, card.canvas.height - H, W, H, 0, 0, full[0], full[1]);
     if (!s.flat && sums && s.look.box) {
-      const [seenEdges, hiddenEdges] = boxPaths(rig.camera, all, rig.box, rig.cut, full[0], full[1]); ink.strokeStyle = s.dark ? "#aaa" : "#555"; ink.lineWidth = devicePixelRatio;
+      const [seenEdges, hiddenEdges] = boxPaths(rig.camera, all, rig.box, cut, full[0], full[1]); ink.strokeStyle = s.dark ? "#aaa" : "#555"; ink.lineWidth = devicePixelRatio;
       ink.globalAlpha = .9; ink.setLineDash([]); ink.stroke(new Path2D(seenEdges)); ink.globalAlpha = .45; ink.setLineDash([4 * devicePixelRatio, 4 * devicePixelRatio]); ink.stroke(new Path2D(hiddenEdges)); ink.globalAlpha = 1; ink.setLineDash([]);
     }
     sync(sums); box.dataset.drawn = +(box.dataset.drawn || 0) + 1; box.dataset.settled = s.settled;
@@ -137,7 +138,7 @@ export function open(w) {
 
   // ── what is under a pixel: the faces first, exactly, then the edges and the points near enough: { p, t, element }
   function pick(x, y, near = 18) {
-    const { o, d } = rig.camera.ray(x, y), gone = p => !s.flat && rig.cut.on && p.every((v, k) => (v - rig.cut.at[k]) * rig.cut.side[k] > 0); let best = Infinity, found = null;
+    const { o, d } = rig.camera.ray(x, y), gone = p => !s.flat && cut.on && p.every((v, k) => (v - cut.at[k]) * cut.side[k] > 0); let best = Infinity, found = null;
     const take = (far, t, element) => { best = far; found = { p: plus(o, d, far), t, element }; };
     for (const t of s.things) if (t.made.faces) {
       const l = t.made.faces, p = l.p;
@@ -232,13 +233,13 @@ export function open(w) {
   const group = (parent, choices, value, change) => { for (const [v, name] of choices) { const b = button(name, parent, () => { change(v); update(); }); b.setAttribute("aria-pressed", v === value); b.dataset.value = v; } };
   let built = "", colourBy = null, sourceOf = null;
   function sync(sums) {
-    const clouds = things.some(t => t.item.kind === "cloud" && t.item.options.density !== undefined), volume = things.some(t => t.item.kind === "volume"), key = [s.flat, clouds, volume, fields, s.look.show, s.look.source, s.field].join("|");
-    bCut.style.display = s.flat ? "none" : ""; bCut.setAttribute("aria-pressed", rig.cut.on); bWhole.style.display = rig.camera.touched ? "" : "none";
+    const clouds = things.some(t => t.item.kind === "cloud" && t.item.options.density !== undefined), volume = things.some(t => t.item.kind === "volume"), key = [s.flat, clouds, volume, fields, s.look.show, s.look.source, s.field, !!sums, s.things.length].join("|");
+    bCut.style.display = s.flat ? "none" : ""; bCut.setAttribute("aria-pressed", cut.on); bWhole.style.display = rig.camera.touched ? "" : "none";
     if (key !== built) {
       built = key; bar.textContent = ""; if (colourBy) colourBy.remove(); if (sourceOf) sourceOf.remove(); colourBy = sourceOf = null;
-      if (clouds || volume && !s.flat) group(bar, [clouds && ["spheres", words.spheres], ["cut", s.flat ? words.sum : words.onCut], !s.flat && ["through", words.through]].filter(Boolean), s.look.show, v => { s.look.show = v; if (v === "cut" && !s.flat) rig.cut.on = true; });
+      if (clouds || volume && !s.flat) group(bar, [clouds && ["spheres", words.spheres], ["cut", s.flat ? words.sum : words.onCut], !s.flat && ["through", words.through]].filter(Boolean), s.look.show, v => { s.look.show = v; if (v === "cut" && !s.flat) cut.on = true; });
       if (clouds && volume) { sourceOf = select(null, [["cloud", words.cloud], ["volume", words.volume], ["difference", words.difference]], s.look.source || "difference", v => { s.look.source = v; }); bWhole.before(sourceOf); }
-      if (fields.length) { colourBy = select(null, [["", words.own], ...fields.map(f => ["=" + f, f])], s.field ? "=" + s.field : "", v => { chosen = true; s.field = v.slice(1) || null; }); colourBy.setAttribute("aria-label", words.colour); bWhole.before(colourBy); }
+      if (fields.length && !(sums && s.things.every(t => !t.made.parts || sums.clouds.includes(t)))) { colourBy = select(null, [["", words.own], ...fields.map(f => ["=" + f, f])], s.field ? "=" + s.field : "", v => { chosen = true; s.field = v.slice(1) || null; }); colourBy.setAttribute("aria-label", words.colour); bWhole.before(colourBy); }
     }
     const rows = []; if (s.field && s.range && !(sums && sums.clouds.length)) rows.push([s.ramp, s.range, s.field]);
     for (const t of s.things) if (t.item.kind === "image" && !t.made.rgb) rows.push([s.mapOf(t), s.rangeOf(t), t.item.name]);
@@ -260,8 +261,8 @@ export function open(w) {
     if (!s.flat) {
       if (has(t => t.item.kind === "cloud")) check(words.depth, look.byDepth, v => { look.byDepth = v; });
       check(words.relief, look.relief, v => { look.relief = v; }); check(words.contact, look.contact, v => { look.contact = v; }); check(words.flat, rig.camera.parallel, v => { rig.camera.parallel = v; });
-      if (rig.cut.on) "xyz".split("").forEach((name, k) => {
-        const r = range("", rig.box.lo[k], rig.box.hi[k], rig.cut.at[k], v => { rig.cut.at[k] = v; rig.cut.moved = true; }), b = button("", r.parentNode, () => { rig.cut.side[k] *= -1; rig.refresh(); fill(); }); b.textContent = `${name} ${rig.cut.side[k] > 0 ? ">" : "<"}`; r.before(b);
+      if (cut.on) "xyz".split("").forEach((name, k) => {
+        const r = range("", rig.box.lo[k], rig.box.hi[k], cut.at[k], v => { cut.at[k] = v; cut.moved = true; }), b = button("", r.parentNode, () => { cut.side[k] *= -1; rig.refresh(); fill(); }); b.textContent = `${name} ${cut.side[k] > 0 ? ">" : "<"}`; r.before(b);
       });
     }
     const balls = has(t => t.item.options.density !== undefined), volume = has(t => t.item.kind === "volume");

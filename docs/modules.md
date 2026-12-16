@@ -4,8 +4,9 @@ A module is one JavaScript file, complete in itself: it imports nothing. `core` 
 
 | module | size | loaded when |
 |---|---|---|
-| `core` | 16 kB | always |
+| `core` | 21 kB | always |
 | `chart` | 20 kB | a chart appears |
+| `scene` | 100 kB | a scene appears: points, images, faces, cells, volumes |
 | `math` | 650 kB | a `\( … \)` appears in a text; KaTeX, its style and its fonts |
 
 `index.html` holds the SHA-256 of each one, and the browser refuses any other content. Where a file comes from therefore does not matter: a copy in the
@@ -13,6 +14,10 @@ view by default, or `View( modules_from = [ "../shared/", "https://…/" ] )`, t
 fills such a place.
 
 A **profile** loads modules from the start, with settings if need be: `View( profile = "report" )`, or `profile = { "chart": { "height": 240 } }`.
+
+The source of `scene` is cut in several files, put one after the other in the order of their names: `Module( path = a directory )`. Nothing else is done to them.
+
+All the scenes of a page are drawn by one WebGL context, then copied to their windows: a browser gives few of them. The same item in two windows is on the card once.
 
 ## A module of one's own
 
@@ -31,12 +36,12 @@ export const open = w => {
   // w.view, w.clock       the page ( element, write, numbers, redraw ), the instants
   return {
     item(i) { },           // once per item, before its data: i.kind, i.name, i.options
-    draw(instant) { },     // after anything that changed, at most once per frame; i.state(instant) gives { set, added } or null
+    draw(instant) { },     // after anything that changed, at most once per frame; i.state(instant) gives { set, added } or null. An instant is a list, one number per axis
   };
 };
 export const start = (view, settings) => { };      // optional: called when a profile names the module
 ```
 
-Large arrays go through `view.numbers( column )`, which gives `null` until they are there and then has everything drawn again.
+Large arrays go through `view.array( a )`, `{ a, type, shape }`, or `view.numbers( column )` for the numbers alone: both give `null` until they are there, and then have everything drawn again.
 
 Colours are the variables `--sviz-…` of the page ( `core.js` gives the default ones ).

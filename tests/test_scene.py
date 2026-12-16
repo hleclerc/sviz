@@ -149,7 +149,7 @@ def test_gestures( tmp_path, browser, serve ):
         a = view.scene( "a" ); b = view.scene( "b", camera = a )
         for s in ( a, b, view.scene( "c" ) ):
             s.edges( "e" ).set( [ [ 0, 0, 0 ], [ 1, 0, 0 ], [ 1, 1, 0 ], [ 0, 0, 2 ] ], closed = True )
-    shown( browser, serve( tmp_path ), 3, width = 1000, height = 1300 )
+    shown( browser, serve( tmp_path ), 3, width = 850, height = 1500 )
     see = lambda: [ browser.js( SEEN + f"( { k } )" ) for k in range( 3 ) ]
     before = see(); assert before[ 0 ] == before[ 1 ] == before[ 2 ]
     x, y, w, h = browser.js( PLACE + "( 0 )" )
@@ -233,6 +233,14 @@ def test_sums_are_those_of_the_volume( tmp_path, browser, serve, show ):
     assert cloud[ 0 ] > 3000 and abs( cloud[ 0 ] - volume[ 0 ] ) < .03 * cloud[ 0 ] and abs( cloud[ 1 ] - volume[ 1 ] ) < .02 * cloud[ 1 ] and difference[ 0 ] < .02 * cloud[ 0 ]
 
 
+def test_a_shared_camera_and_a_cut_of_ones_own( tmp_path, browser, serve ):
+    with sviz.View( tmp_path ) as view:
+        a = view.scene( cut = True ); c = a.cloud( color = "#fff" ); c.set( [ [ 0, 0, 0 ] ], radius = 1 )
+        view.scene( items = [ c ], camera = a ); view.scene( items = [ c ], camera = a, cut = False )
+    shown( browser, serve( tmp_path ), 3 )
+    assert browser.js( "[ ...document.querySelectorAll( '.sviz-tools button' ) ].filter( b => b.textContent === 'cut' ).map( b => b.getAttribute( 'aria-pressed' ) )" ) == [ "true", "true", "false" ]
+
+
 def test_the_cut_opens_the_balls( tmp_path, browser, serve ):
     with sviz.View( tmp_path ) as view:
         s = view.scene( cut = True, camera = { "toward": ( -1, -1, -1 ) } )
@@ -275,3 +283,22 @@ def test_the_points_go_from_one_instant_to_the_next( tmp_path, browser, serve ):
     for _ in range( 12 ):
         time.sleep( .05 ); widths.add( browser.js( SEEN + "( 0 )" )[ "w" ] )
     assert len( widths ) > 4
+
+
+def test_a_copy_brought_back_now_and_then( tmp_path, browser, serve ):
+    """a run on another machine: the page reads a copy, whose files are replaced whole, the journal after the others"""
+    import os, shutil
+    there, here = tmp_path / "there", tmp_path / "here"
+    def bring():
+        for f in sorted( ( f for f in there.rglob( "*" ) if f.is_file() ), key = lambda f: f.name == "view.jsonl" ):
+            to = here / f.relative_to( there ); to.parent.mkdir( parents = True, exist_ok = True )
+            if not to.exists() or to.stat().st_size != f.stat().st_size:
+                shutil.copyfile( f, str( to ) + ".part" ); os.replace( str( to ) + ".part", to )
+    view = sviz.View( there, instant = "step" ); c = view.scene().cloud( color = "#fff" ); rng = np.random.default_rng( 0 )
+    step = lambda k: c.set( rng.uniform( 0, 1, ( 200 * ( k + 1 ), 2 ) ), radius = .004, at = k )
+    step( 0 ); bring(); browser.open( serve( here ) ); browser.until( DRAWN % 1 )
+    for k in range( 1, 4 ):
+        step( k ); time.sleep( .2 ); bring()
+        browser.until( f"document.querySelector( '.sviz-bar output' ).textContent === 'step { k }' && document.querySelector( '.sviz-scene' ).dataset.settled === 'true'" )
+    view.close(); bring(); browser.until( "document.documentElement.dataset.sviz === 'ended'" )
+    assert browser.said() == []

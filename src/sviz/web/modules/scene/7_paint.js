@@ -85,7 +85,7 @@ function paint(s, w, h) {
   if (shaded) {
     const from = card.target("picture"), typical = Math.max(0, ...of("cloud").map(t => t.made.typical));
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    card.use("relief", { ...all, uPicture: from.colour, uDepths: from.depths, uNear: m.near, uFar: m.far, uRef: box.radius, uRelief: look.relief ? 200 : 0, uStep: 1.5 * s.ratio, uContact: look.contact ? .7 : 0, uReach: typical ? 5 * typical * look.size : .06 * box.radius });
+    card.use("relief", { ...all, uPicture: from.colour, uDepths: from.depths, uNear: m.near, uFar: m.far, uRef: box.radius, uRelief: look.relief ? 200 : 0, uStep: 1.5 * s.ratio, uContact: look.contact ? .55 : 0, uReach: typical ? 5 * typical * look.size : .06 * box.radius });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   gl.disable(gl.SCISSOR_TEST);

@@ -86,7 +86,7 @@ precision highp float; precision highp int;
 in vec4 vCol; in vec3 vC; in float vR; in vec2 vD; out vec4 oCol;
 uniform float uBall;` + RAY + `
 const vec3 LIGHT = vec3(-0.45, 0.55, 0.70);            // from the upper left, in front
-vec3 lit(vec3 n, vec3 d) { vec3 l = normalize(LIGHT); return vCol.rgb * (0.32 + 0.68 * max(dot(n, l), 0.0)) + 0.28 * pow(max(dot(reflect(-l, n), -d), 0.0), 24.0); }
+vec3 lit(vec3 n, vec3 d) { vec3 l = normalize(LIGHT); return vCol.rgb * (0.45 + 0.65 * max(dot(n, l), 0.0)) + 0.22 * pow(max(dot(reflect(-l, n), -d), 0.0), 24.0); }
 void main() {
   if (uBall < 0.5) { if (dot(vD, vD) > 1.0) discard; gl_FragDepth = gl_FragCoord.z; oCol = vCol; return; }
   // a true sphere: the depth of its surface, so that spheres go into one another. And the cut, exactly: the first point of it that is not in the corner is either
