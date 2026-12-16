@@ -75,7 +75,7 @@ Over a window, its title; with the pointer in it, two icons at the right: the pa
 
 ## Light, dark
 
-`View( theme = "dark" )` is the default; `"light"`; `"auto"` takes the one of the page that shows the view in a frame, and follows it, else the one of the system. `?theme=light` in the address says it
+`View( theme = "dark" )` is the default; `"light"`; `"auto"` takes the one of the page that shows the view in a frame, with its background, and follows it, else the one of the system. `?theme=light` in the address says it
 too. A colour may differ: `color = "light-dark( #a33, #f88 )"`, or a pair `colors = ( on light, on dark )` for colours given one by one.
 
 ## For a site
@@ -101,7 +101,7 @@ writes what the scenes of a view show, one series per item ( `balls.pvd` and its
 `radius`, scale factor 2, shows the balls. Images and volumes are kept on two bytes in a view, so about three digits of them come out; positions and fields come out in single precision
 ( 1/65000 of their range in a `compact` view ).
 
-`sviz.Record( "run.view" )` reads a view back in Python: its items, their states, their arrays.
+`sviz.Record( "run.view" )` reads a view back in Python: its items, their states, their arrays, their curves.
 
 ## More
 

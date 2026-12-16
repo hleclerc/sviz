@@ -33,7 +33,7 @@ def test_that_of_the_page_around( tmp_path, browser, serve ):
     ( tmp_path / "index.html" ).write_text( "<!doctype html><style>body{background:#fff} .dark body{background:#1b1b1f}</style><body><iframe src='v/index.html' style='width:600px;height:400px'></iframe>" )
     browser.open( serve( tmp_path ) ); inside = "frames[ 0 ].document.documentElement.dataset.svizTheme"; browser.until( f"frames[ 0 ].document.querySelector( '.sviz-scene' )?.dataset.drawn > 0" )
     assert browser.js( inside ) == "light"; corner = "( c => [ ...c.getContext( '2d' ).getImageData( 8, c.height / 2, 1, 1 ).data ].slice( 0, 3 ) )( frames[ 0 ].document.querySelector( '.sviz-scene canvas' ) )"
-    assert browser.js( corner ) == [ 255 ] * 3; browser.js( "document.documentElement.classList.add( 'dark' )" ); browser.until( f"{ inside } === 'dark'" ); browser.until( f"{ corner }[ 0 ] === 0" )      # followed, and drawn again
+    assert browser.js( corner ) == [ 255 ] * 3; browser.js( "document.documentElement.classList.add( 'dark' )" ); browser.until( f"{ inside } === 'dark'" ); browser.until( f"{ corner }.join() === '27,27,31'" )      # followed, drawn again, and on the very background of this page
 
 
 def test_a_page_stays_dark_unless_it_is_said( tmp_path, browser, serve ):
@@ -89,3 +89,15 @@ def test_the_contour_of_a_cell_has_its_colour( tmp_path, browser, serve ):
     shown( browser, serve( tmp_path ), width = 900, height = 500 )
     W, H = browser.js( "( c => [ c.clientWidth, c.clientHeight ] )( document.querySelector( '.sviz-scene canvas' ) )" ); k = W * .96 / 3; at = lambda x: browser.js( f"{ PIXEL }( 0, { W / 2 + ( x - 1.5 ) * k }, { H / 2 } )" )
     assert apart( at( .5 ), [ 255, 0, 0 ] ) < 3 and apart( at( 2.5 ), [ 0, 255, 0 ] ) < 3 and apart( at( .01 ), [ 89, 0, 0 ] ) < 4 and apart( at( 2.99 ), [ 0, 89, 0 ] ) < 4
+
+
+def test_a_curve_is_read_back( tmp_path ):
+    with sviz.View( tmp_path, "t", instant = "step" ) as view:
+        chart = view.chart( "c" )
+        line, bars, timed = chart.line( "line" ), chart.points( "bars" ), chart.line( "timed" )
+        line.set( [ 0, 1 ], [ 5, 6 ] ); line.add( 2, 7 ); line.add( [ 3, 4 ], [ 8, float( "nan" ) ] )
+        bars.add( 0, 1, err = .5 ); bars.add( 1, 2 )
+        timed.set( [ 0 ], [ 1 ], at = 3 )
+    record = sviz.Record( tmp_path ); line, bars, timed = ( record.samples( item, at ) for item, at in zip( record.items, ( None, None, ( 3, ) ) ) )
+    assert list( line ) == [ "x", "y" ] and line[ "x" ].tolist() == [ 0, 1, 2, 3, 4 ] and line[ "y" ][ :4 ].tolist() == [ 5, 6, 7, 8 ] and np.isnan( line[ "y" ][ 4 ] )
+    assert bars[ "low" ][ 0 ] == .5 and bars[ "high" ][ 0 ] == 1.5 and np.isnan( bars[ "low" ][ 1 ] ) and timed[ "y" ].tolist() == [ 1 ]

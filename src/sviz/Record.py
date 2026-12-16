@@ -15,7 +15,7 @@ class Record:
         record = Record( "run.view" )
         for item in record.items: …             # kind, name, window, options, states: [ ( instant or None, parts ) ], the instants in order
 
-    The parts of a state are what `set` gave, then what each `add` did, as the journal says them; `array` gives the arrays they name."""
+    The parts of a state are what `set` gave, then what each `add` did, as the journal says them; `array` gives the arrays they name, and `samples` the curve of an item of a chart."""
 
     def __init__( self, path ):
         self.path = Path( path )
@@ -62,3 +62,12 @@ class Record:
         if "step" not in said:
             return a
         return np.where( a == 65535, np.nan, np.array( said[ "lo" ] ) + np.array( said[ "step" ] ) * a ).astype( "f4" )
+
+    def samples( self, item, at = None ) -> dict:
+        """the samples of a line or of points, as `{ "x": [ n ], "y": [ n ] }`, with "low" and "high" when they have errors: what `set` gave ( at the
+        instant `at`, a tuple ), then all that was added"""
+        import numpy as np
+        parts = dict( item.states )[ at ]
+        of    = [ p if isinstance( p, dict ) else dict( zip( ( "x", "y", "low", "high" ), ( [ v ] for v in p ) ) ) for p in parts ]       # ( one sample alone is said without names )
+        return { name: np.concatenate( [ self.array( p[ name ] ) if name in p else np.full( len( self.array( p[ "x" ] ) ), np.nan ) for p in of ] )
+                 for name in ( "x", "y", "low", "high" ) if any( name in p for p in of ) }

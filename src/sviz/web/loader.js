@@ -2,7 +2,8 @@
 (() => {
   const pin = JSON.parse(document.getElementById("sviz").textContent), loaded = {};
 
-  // dark, light, or that of who shows the page: the background around it, when it is in the page of the same site, else the system. Followed as it changes
+  // dark, light, or that of who shows the page: the background around it, when it is in the page of the same site, which becomes the one here too; else the
+  // system. Followed as it changes
   const wanted = new URLSearchParams(location.search).get("theme") || pin.theme, root = document.documentElement, themed = dark => { root.dataset.svizTheme = dark ? "dark" : "light"; };
   if (wanted !== "auto") themed(wanted !== "light");
   else {
@@ -11,7 +12,9 @@
     const read = () => {
       for (const e of host ? [host.body, host.documentElement] : []) {
         const c = e && /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/.exec(getComputedStyle(e).backgroundColor);
-        if (c && c[4] !== "0") return themed(+c[1] + +c[2] + +c[3] < 382);
+        if (!c || c[4] === "0") continue;
+        if (!pin.embedded) for (const name of ["--sviz-bg", "background"]) root.style.setProperty(name, `rgb(${c.slice(1, 4)})`);
+        return themed(+c[1] + +c[2] + +c[3] < 382);
       }
       themed(system.matches);
     };
