@@ -25,6 +25,7 @@ def test_light_and_dark( tmp_path, browser, serve ):
         W, H = browser.js( "( c => [ c.clientWidth, c.clientHeight ] )( document.querySelector( '.sviz-scene canvas' ) )" )
         assert apart( browser.js( f"{ PIXEL }( 0, { W / 2 }, { H / 2 } )" ), edge ) < 3 and apart( browser.js( f"{ PIXEL }( 0, { W / 2 - H / 4 }, { H / 2 - H / 8 } )" ), above ) < 3
         assert browser.js( f"{ PIXEL }( 0, 4, { H / 2 } )" ) == page and browser.js( THEME ) == theme and browser.said() == []
+        assert browser.js( "getComputedStyle( document.documentElement ).backgroundColor + getComputedStyle( document.body ).backgroundColor" ) == f"rgb({ ', '.join( map( str, page ) ) })rgba(0, 0, 0, 0)"
 
 
 def test_that_of_the_page_around( tmp_path, browser, serve ):

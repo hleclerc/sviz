@@ -91,8 +91,8 @@ def test_what_a_window_shows( tmp_path, browser, serve ):
 
 
 def test_a_narrow_page_scrolls( tmp_path, browser, serve ):
-    four( tmp_path ); p = ready( browser, serve( tmp_path ), width = 500, height = 600 )
-    assert len( { round( r[ 0 ] ) for r in p.values() } ) == 1 and all( r[ 3 ] >= 199 for r in p.values() ) and browser.js( "document.documentElement.scrollHeight" ) > 800
+    four( tmp_path ); p = ready( browser, serve( tmp_path ), width = 500, height = 450 )
+    assert len( { round( r[ 0 ] ) for r in p.values() } ) == 1 and all( r[ 3 ] >= 139 for r in p.values() ) and browser.js( "document.documentElement.scrollHeight" ) > 560
 
 
 def test_in_a_text( tmp_path, browser, serve ):

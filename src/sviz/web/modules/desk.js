@@ -22,7 +22,7 @@ const CSS = `
 .sviz-target{position:absolute;z-index:50;pointer-events:none;background:color-mix(in srgb,var(--sviz-accent) 22%,transparent);border:2px solid var(--sviz-accent);border-radius:8px;box-sizing:border-box;display:none}
 .sviz-away{display:flex;flex-wrap:wrap;gap:8px} .sviz-away:empty{display:none} .sviz-away button{font:12px -apple-system,system-ui,sans-serif;color:var(--sviz-fg);background:none;border:1px solid var(--sviz-line);border-radius:5px;padding:2px 10px;cursor:pointer}
 `;
-const GAP = 8, LEAST = 90, LOW = 200, BAND = 18;      // between two tiles, the least size one gives a tile, the height below which the page scrolls instead, how near to an edge each group is
+const GAP = 8, LEAST = 90, LOW = 140, BAND = 18;      // between two tiles, the least size one gives a tile, the height below which the page scrolls instead, how near to an edge each group is
 
 export function start(view, { layout } = {}) {
   if (!view.grid) return;                    // in a page written by someone else, a window stays where its text is
