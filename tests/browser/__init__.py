@@ -1,12 +1,11 @@
 """Pages in a real browser, for the tests: Electron's Chromium, never a browser someone uses."""
-import functools
-import http.server
 import json
 import os
 import subprocess
-import threading
 import time
 from pathlib import Path
+
+from sviz.Server import Files, Server
 
 HERE = Path( __file__ ).resolve().parent
 
@@ -72,35 +71,25 @@ class Browser:
         self.process.wait( 10 )
 
 
-class Ranges( http.server.SimpleHTTPRequestHandler ):
-    """The server of Python, with the ranges it does not have ( `Range: bytes=N-` ), as errand and most servers do"""
+class Counted( Files ):
+    """The server of sviz, that says what it sent, and may not know the ranges"""
 
-    def log_message( self, *_ ): pass
+    def do_GET( self ):
+        wanted = self.headers.get( "Range", "" )
+        if not self.server.ranges:
+            del self.headers[ "Range" ]
+        self.part = self.server.ranges and wanted and not wanted.endswith( "-" )
+        super().do_GET()
 
-    def send_head( self ):
-        wanted, path = self.headers.get( "Range" ), self.translate_path( self.path )
-        if not self.server.ranges or not wanted or not os.path.isfile( path ):
-            return super().send_head()
-        ( first, last ), size, f = wanted.removeprefix( "bytes=" ).split( "-" ), os.path.getsize( path ), open( path, "rb" )
-        start, end = int( first ), min( int( last or size ), size - 1 )
-        if start >= size:
-            self.send_response( 416 ); self.send_header( "Content-Range", f"bytes */{ size }" ); self.send_header( "Content-Length", "0" ); self.end_headers(); f.close()
-            return None
-        f.seek( start )
-        body = f.read( end + 1 - start ); f.close()
-        self.server.parts += len( body ) if last else 0
-        self.server.sent += len( body )
-        self.send_response( 206 )
-        for k, v in ( ( "Content-Range", f"bytes { start }-{ end }/{ size }" ), ( "Content-Length", len( body ) ), ( "Last-Modified", self.date_time_string( os.path.getmtime( path ) ) ) ):
-            self.send_header( k, str( v ) )
-        self.end_headers()
-        self.wfile.write( body )
-        return None
+    def send_header( self, name, value ):
+        if name == "Content-Length" and self.headers.get( "Range" ):
+            self.server.sent  += int( value )
+            self.server.parts += int( value ) if self.part else 0
+        super().send_header( name, value )
 
 
 def serve( directory, ranges = True ):
     """a server of `directory`, on a port of this machine: ( its address, the server )"""
-    server = http.server.ThreadingHTTPServer( ( "127.0.0.1", 0 ), functools.partial( Ranges, directory = str( directory ) ) )
-    server.ranges, server.sent, server.parts, server.daemon_threads = ranges, 0, 0, True
-    threading.Thread( target = server.serve_forever, daemon = True ).start()
-    return f"http://127.0.0.1:{ server.server_address[ 1 ] }/", server
+    server = Server( directory, Counted )
+    server.ranges, server.sent, server.parts = ranges, 0, 0
+    return server.url, server

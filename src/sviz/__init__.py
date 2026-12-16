@@ -27,9 +27,10 @@ from .Record  import Record
 from .Samples import Line, Points, Samples
 from .Scene   import Scene
 from .Shape   import Shape
+from .show    import show
 from .View    import View
 from .Volume  import Volume
 from .Window  import Window
 from .vtk     import write_vtk
 
-__all__ = [ "Cells", "Chart", "Cloud", "Edges", "Faces", "Image", "Item", "Line", "Module", "Points", "Record", "Samples", "Scene", "Shape", "View", "Volume", "Window", "modules", "write_vtk" ]
+__all__ = [ "Cells", "Chart", "Cloud", "Edges", "Faces", "Image", "Item", "Line", "Module", "Points", "Record", "Samples", "Scene", "Shape", "View", "Volume", "Window", "modules", "show", "write_vtk" ]

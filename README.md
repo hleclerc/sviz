@@ -13,7 +13,10 @@ for p in range( 100 ):
     gap.add( p, 0.9 ** p )          # the open page gets it
 ```
 
-    errand open run.view            # or: python3 -m http.server --bind 127.0.0.1 --directory run.view
+    errand open run.view            # or: python -m sviz show run.view
+
+`sviz.show( view )` does it from the program: in a notebook, in a frame; else in the browser. Any HTTP server will do ( `python3 -m http.server --bind 127.0.0.1 --directory run.view` ); opened as a
+file, the page cannot read its data.
 
 The curves need Python alone, the scenes numpy. The page needs no network, and a browser with WebGL 2 for the scenes.
 
