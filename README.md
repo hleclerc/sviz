@@ -2,6 +2,8 @@
 
 Curves, images, 3D and volumes, in a directory that any HTTP server shows, while the program that computes them still runs.
 
+    pip install sviz
+
 ```python
 import sviz
 
@@ -59,7 +61,7 @@ the plane, on the faces of the cut ( `show = "cut"` ) or along the lines of sigh
 
 **Room.** An array is written with the precision it comes with, 4 bytes at most: give `float16` for less, or `View( compact = True )`.
 
-**On another machine.** In a run of [errand](https://pypi.org/project/errand/), the view is named again as it grows, so that what is new comes back while it runs.
+**On another machine.** In a run of [errand](https://github.com/errand-run/errand), the view is named again as it grows, so that what is new comes back while it runs.
 
 An error is `err = …` ( on each side ), or `low = …, high = …`. A value that is not finite is a hole in the curve. `\( … \)` is a formula in
 every title, name and label.
@@ -112,9 +114,9 @@ writes what the scenes of a view show, one series per item ( `balls.pvd` and its
 
 ## More
 
-- [docs/format.md](docs/format.md): what the directory holds
-- [docs/modules.md](docs/modules.md): the JavaScript, the profiles, a module of one's own
-- [docs/adr](docs/adr): why it is so
+- `docs/format.md`: what the directory holds
+- `docs/modules.md`: the JavaScript, the profiles, a module of one's own
+- `docs/adr`: why it is so
 
 ## Working on it
 

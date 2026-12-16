@@ -1,7 +1,7 @@
 """Balls that push one another until none goes into another one, followed while it runs, here or on another machine:
 
     errand run --cpus 1 --env lmo-numpy examples/packing.py steps=400
-    python examples/packing.py out=packing.view            # by hand ( PYTHONPATH=src )
+    python examples/packing.py out=DIR                     # by hand: DIR/packing.view
 """
 import os
 import sys
