@@ -1,4 +1,4 @@
-// ── 8. window ────────────────────────────────────────────────────────────────
+// ── 9. window ────────────────────────────────────────────────────────────────
 
 const CSS = `
 .sviz-scene{position:absolute;inset:0;overflow:hidden;border-radius:8px} .sviz-scene.fixed{position:relative} .sviz-scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab} [data-sviz-nav=false] .sviz-window:not(.large) .sviz-scene canvas{touch-action:auto} .sviz-scene canvas:active{cursor:grabbing}
@@ -13,7 +13,7 @@ let styled = false;
 const rigs = new Map();                      // of each window: the point of view and the cut, which several may share
 const short = (v, p = 4) => { const a = Math.abs(v); return v === 0 ? "0" : a >= 1e5 || a < 1e-3 ? (+v.toPrecision(p)).toExponential() : String(+v.toPrecision(p)); };
 
-const cutOf = o => ({ on: !!o.cut, at: Array.isArray(o.cut) ? o.cut.slice() : [0, 0, 0], moved: Array.isArray(o.cut), side: [...(o.octant || "+++")].map(c => c === "+" ? 1 : -1) });
+const cutOf = o => ({ on: !!o.cut, entire: !!o.entire, at: Array.isArray(o.cut) ? o.cut.slice() : [0, 0, 0], moved: Array.isArray(o.cut), side: [...(o.octant || "+++")].map(c => c === "+" ? 1 : -1) });
 function rigOf(w) {
   const o = w.options, rig = typeof o.camera === "number" && rigs.get(o.camera) || { scenes: new Set(), camera: null, dims: 0, axes: [0, 1, -1], slice: [], box: new Box(), key: "", start: typeof o.camera === "object" && o.camera || {}, cut: cutOf(o), waiting: false };
   rigs.set(w.id, rig);
@@ -30,12 +30,12 @@ export function open(w) {
   canvas.tabIndex = 0; canvas.setAttribute("role", "img"); canvas.setAttribute("aria-label", w.name || "scene"); canvas.title = "";
 
   const s = {
-    options, things: [], look: { size: 1, dot: 3, least: 1.25, opacity: options.opacity ?? 1, hidden: "ghost", relief: true, contact: true, byDepth: !!options.by_depth, show: options.show || "spheres", map: "", source: options.source || null, top: 0, lines: true, rims: !!options.rims, box: true },
+    options, things: [], look: { size: 1, dot: 3, least: 1.25, opacity: options.opacity ?? 1, hidden: "ghost", relief: true, contact: true, occlusion: !!options.occlusion, byDepth: !!options.by_depth, show: options.show || "spheres", map: "", source: options.source || null, top: 0, lines: true, rims: !!options.rims, box: true },
     field: null, scale: "here", typed: [0, 1], range: null, ramp: "onDark", top: {}, phase: 0, settled: false, background: [0, 0, 0, 1], dark: true, ratio: 1,
     get camera() { return rig.camera; }, cut, get box() { return rig.box; }, get flat() { return rig.dims < 3; },
     maps: new Map(), mapOf: t => s.maps.get(t.item.id) || t.item.options.map || "grey",
     rangeOf(t) { const r = t.item.options.between || (s.scale === "ever" ? everOf(t.item) : t.made.range) || [0, 1]; return !t.item.options.between && s.mapOf(t) === "coolwarm" ? even(r) : r[1] > r[0] ? r : [r[0], r[0] + 1]; },
-    again() { last = null; draw(); },
+    again() { last = null; draw(); }, fully: false, later: () => rig.refresh(),      // ( a picture to save waits for nothing that comes little by little )
   };
   const even = r => { const a = Math.max(Math.abs(r[0]), Math.abs(r[1])) || 1; return [-a, a]; };
   const everOf = (item, field) => joinRanges(item.states.flatMap(x => partsOf(x).map(p => field ? p.range && p.range[field] : p.range)));
@@ -138,7 +138,7 @@ export function open(w) {
     const out = document.createElement("canvas"), to = out.getContext("2d"), { width: w0, height: h0 } = card.canvas, most = card.gl.getParameter(card.gl.MAX_RENDERBUFFER_SIZE), W = Math.round(canvas.clientWidth * k), H = Math.round(canvas.clientHeight * k);
     if (Math.max(W, H) > most) throw new Error(`${W} × ${H} pixels: this card draws ${most} in a direction`);
     const seen = onScreen; onScreen = true; paintNow(1); out.width = W; out.height = H; s.ratio = k;
-    try { render(W, H, to); } finally { if (W > w0 || H > h0) { card.canvas.width = w0; card.canvas.height = h0; } onScreen = seen; last = null; }
+    s.fully = true; try { render(W, H, to); } finally { s.fully = false; if (W > w0 || H > h0) { card.canvas.width = w0; card.canvas.height = h0; } onScreen = seen; last = null; }
     to.scale(k, k); to.font = "12px Helvetica, Arial, sans-serif"; to.textBaseline = "middle"; const from = box.getBoundingClientRect(), [fg, bg] = ["--sviz-fg", "--sviz-bg"].map(n => getComputedStyle(box).getPropertyValue(n).trim());
     for (const e of [...stack.children, ...scales.children]) {
       const b = e.getBoundingClientRect(), [x, y] = [b.left - from.left, b.top - from.top]; to.globalAlpha = .7; to.fillStyle = bg; to.beginPath(); to.roundRect(x, y, b.width, b.height, 5); to.fill(); to.globalAlpha = 1;
@@ -155,6 +155,7 @@ export function open(w) {
   // ── what is under a pixel: the faces first, exactly, then the edges and the points near enough: { p, t, element }
   function pick(x, y, near = 18) {
     const { o, d } = rig.camera.ray(x, y), gone = p => !s.flat && cut.on && p.every((v, k) => (v - cut.at[k]) * cut.side[k] > 0); let best = Infinity, found = null;
+    const part = (t, e, p) => cut.entire && t.made.middles ? t.made.middles.subarray(3 * e, 3 * e + 3) : p;
     const take = (far, t, element) => { best = far; found = { p: plus(o, d, far), t, element }; };
     for (const t of s.things) if (t.made.faces) {
       const l = t.made.faces, p = l.p;
@@ -163,7 +164,7 @@ export function open(w) {
         if (det === 0) continue;
         const wx = o[0] - ax, wy = o[1] - ay, wz = o[2] - az, u = (wx * hx + wy * hy + wz * hz) / det; if (u < 0 || u > 1) continue;
         const qx = wy * uz - wz * uy, qy = wz * ux - wx * uz, qz = wx * uy - wy * ux, v = (d[0] * qx + d[1] * qy + d[2] * qz) / det; if (v < 0 || u + v > 1) continue;
-        const far = (vx * qx + vy * qy + vz * qz) / det; if (far > 0 && far < best && !gone(plus(o, d, far))) take(far, t, l.of[i / 3]);
+        const far = (vx * qx + vy * qy + vz * qz) / det; if (far > 0 && far < best && !gone([...part(t, l.of[i / 3], plus(o, d, far))])) take(far, t, l.of[i / 3]);
       }
     }
     for (const t of s.things) if (t.item.kind === "image" && !s.flat) {
@@ -292,7 +293,7 @@ export function open(w) {
     }
     colours(kit);
     const row = kit.buttons(); if (!s.flat) kit.button(words.cut, () => { cut.on = !cut.on; kit.again(); rig.refresh(); }, row, cut.on); kit.button(words.whole, () => { whole(); rig.refresh(); }, row);
-    if (!s.flat && cut.on) "xyz".split("").forEach((name, k) => { const i = kit.range("", rig.box.lo[k], rig.box.hi[k], cut.at[k], slide(v => { cut.at[k] = v; cut.moved = true; })); i.before(kit.button(`${name} ${cut.side[k] > 0 ? ">" : "<"}`, () => { cut.side[k] *= -1; rig.refresh(); kit.again(); }, i.parentNode)); });
+    if (!s.flat && cut.on) { check(words.entire, cut.entire, v => { cut.entire = v; }); "xyz".split("").forEach((name, k) => { const i = kit.range("", rig.box.lo[k], rig.box.hi[k], cut.at[k], slide(v => { cut.at[k] = v; cut.moved = true; })); i.before(kit.button(`${name} ${cut.side[k] > 0 ? ">" : "<"}`, () => { cut.side[k] *= -1; rig.refresh(); kit.again(); }, i.parentNode)); }); }
     if (rig.dims > 3) {                      // three directions seen, the others cut somewhere
       const all = Array.from({ length: rig.dims }, (_, k) => [k, "x" + k]), r = kit.row(words.axes), change = () => { counted = ""; for (const o of scenes) o.again(); }; [0, 1, 2].map(k => kit.select("", all, rig.axes[k], v => { const other = rig.axes.indexOf(+v); if (other >= 0) rig.axes[other] = rig.axes[k]; rig.axes[k] = +v; rig.camera.touched = false; rig.key = ""; change(); }, r));
       for (const [k, name] of all) if (!rig.axes.includes(k)) kit.range(name, ...extentAlong(k), rig.slice[k] || 0, v => { rig.slice[k] = v; last = null; view.redraw(); });
@@ -301,7 +302,7 @@ export function open(w) {
     if (has(t => t.item.kind === "faces" || t.item.kind === "cells")) { kit.range(words.opacity, .05, 1, look.opacity, slide(v => { look.opacity = v; })); kit.select(words.hidden, [["ghost", words.ghost], ["removed", words.removed], ["all", words.all], ["none", words.none]], look.hidden, v => { look.hidden = v; update(); }); }
     if (!s.flat) {
       if (has(t => t.item.kind === "cloud")) check(words.depth, look.byDepth, v => { look.byDepth = v; });
-      check(words.relief, look.relief, v => { look.relief = v; }); check(words.contact, look.contact, v => { look.contact = v; }); check(words.flat, rig.camera.parallel, v => { rig.camera.parallel = v; });
+      check(words.relief, look.relief, v => { look.relief = v; }); check(words.occlusion, look.occlusion, v => { look.occlusion = v; kit.again(); }); if (!look.occlusion) check(words.contact, look.contact, v => { look.contact = v; }); check(words.flat, rig.camera.parallel, v => { rig.camera.parallel = v; });
     }
     if (sums) { if (has(t => t.item.options.density !== undefined)) check(words.rims, look.rims, v => { look.rims = v; }); if (has(t => t.item.kind === "volume")) check(words.lines, look.lines, v => { look.lines = v; }); if (!s.flat) check(words.box, look.box, v => { look.box = v; }); }
   });
@@ -316,7 +317,7 @@ export function open(w) {
       things.push({ item, grid, css, hidden: !!item.options.hidden, shown: null }); w.panel.fill();
     },
     draw, picture, settled: () => s.settled,
-    twin() { const { camera: c } = rig, { camera, items, uncut, ...more } = w.options; return { ...more, opacity: s.look.opacity, by_depth: s.look.byDepth, rims: s.look.rims, camera: s.flat ? undefined : { toward: c.front, up: c.up, parallel: c.parallel }, cut: cut.on && (cut.moved ? cut.at.slice() : true), octant: cut.side.map(v => v > 0 ? "+" : "-").join(""), show: s.look.show, source: s.look.source, field: s.field || "" }; },
+    twin() { const { camera: c } = rig, { camera, items, uncut, ...more } = w.options; return { ...more, opacity: s.look.opacity, occlusion: s.look.occlusion, entire: cut.entire, by_depth: s.look.byDepth, rims: s.look.rims, camera: s.flat ? undefined : { toward: c.front, up: c.up, parallel: c.parallel }, cut: cut.on && (cut.moved ? cut.at.slice() : true), octant: cut.side.map(v => v > 0 ? "+" : "-").join(""), show: s.look.show, source: s.look.source, field: s.field || "" }; },
     close() { scenes.delete(s); rig.scenes.delete(me); pop.toggle(false); },
   };
 }

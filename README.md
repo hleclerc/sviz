@@ -56,6 +56,9 @@ on the step. A slider each, the last one running fastest.
 
 **The same item in several windows**: `view.scene( "Whole", items = [ balls ], camera = scene )`, from the same point of view; the data is written once.
 
+**Seeing inside.** `cut = True` takes a corner away; `entire = True` takes whole balls and cells, instead of going through them; `occlusion = True` lights the scene from everywhere, so that
+hollows are dark. All three are in the panel too, and need nothing but the page.
+
 **Densities.** `scene.cloud( density = "rho" )` says that each ball is a particle of density `rho ( 1 - r² / R² )`. The scene can then show their sum, exactly, pixel by pixel: in
 the plane, on the faces of the cut ( `show = "cut"` ) or along the lines of sight ( `"through"` ); and beside a `volume`, the difference of the two.
 

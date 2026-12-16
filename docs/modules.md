@@ -8,7 +8,7 @@ A module is one JavaScript file, complete in itself: it imports nothing. `core` 
 | `desk` | 17 kB | the view has its own page: tiles, floating windows |
 | `export` | 13 kB | a panel is opened: PNG, GIF, WebM |
 | `chart` | 25 kB | a chart appears |
-| `scene` | 103 kB | a scene appears: points, images, faces, cells, volumes |
+| `scene` | 111 kB | a scene appears: points, images, faces, cells, volumes |
 | `math` | 650 kB | a `\( … \)` appears in a text; KaTeX, its style and its fonts |
 
 `index.html` holds the SHA-256 of each one, and the browser refuses any other content. Where a file comes from therefore does not matter: a copy in the

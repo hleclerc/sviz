@@ -29,6 +29,7 @@ class Layer {
   }
   colours() { return this.column(this.made.view.theme, 4, () => this.made.colours()); }
   values(field) { return this.column("=" + field, 1, () => this.made.values(field)); }
+  middles() { return this.column(" middles", 3, () => this.made.middles); }
 }
 
 // What was made of one state of an item: its layers, the box it fills, and what its elements say.
@@ -92,17 +93,17 @@ const MAKERS = {
     const got = arraysOf(view, parts, ["position", "edge"]); if (!got) return null;
     const m = new Made(view, parts, got.map(([, e]) => e.a.length / 2)), a = [], b = [];
     got.forEach(([p, e]) => { const q = project(p, sight.axes), [x, y] = ends(q, e.a, m.box); a.push(x); b.push(y); });
-    lines(m, null, sized(m.n, 3, a), sized(m.n, 3, b));
+    const l = lines(m, null, sized(m.n, 3, a), sized(m.n, 3, b)); m.middles = l.a.map((v, i) => (v + l.b[i]) / 2);
     return m;
   },
 
   faces(view, item, parts, sight) {
     const got = arraysOf(view, parts, ["position", "corner", "start"]); if (!got) return null;
-    const m = new Made(view, parts, got.map(([, , s]) => Math.max(0, s.a.length - 1))), t = new Triangles(m.box), a = [], b = [], of = []; let first = 0;
+    const m = new Made(view, parts, got.map(([, , s]) => Math.max(0, s.a.length - 1))), t = new Triangles(m.box), a = [], b = [], of = []; let first = 0; m.middles = new Float32Array(3 * m.n);
     got.forEach(([p, c, s], k) => {
       const q = project(p, sight.axes), at = i => [q[3 * i], q[3 * i + 1], q[3 * i + 2]], sides = new Set(), nb = q.length / 3;
       for (let f = 0; f < m.counts[k]; f++) {
-        const i0 = s.a[f], i1 = s.a[f + 1];
+        const i0 = s.a[f], i1 = s.a[f + 1]; m.middles.set(middleOf(Array.from(c.a.subarray(i0, i1), at)), 3 * (first + f));
         for (let i = i0 + 1; i + 1 < i1; i++) t.add(at(c.a[i0]), at(c.a[i]), at(c.a[i + 1]), first + f);
         if (item.options.edges) for (let i = i0; i < i1; i++) {                                   // ( once each )
           const u = c.a[i], v = c.a[i + 1 < i1 ? i + 1 : i0], key = Math.min(u, v) * nb + Math.max(u, v); if (sides.has(key)) continue;
@@ -117,10 +118,11 @@ const MAKERS = {
 
   cells(view, item, parts, sight) {
     const got = arraysOf(view, parts, ["direction", "offset", "start"]); if (!got) return null;
-    const m = new Made(view, parts, got.map(([, , s]) => Math.max(0, s.a.length - 1))), t = new Triangles(m.box), a = [], b = [], of = [], around = sight.box.wider(.05); let first = 0;
+    const m = new Made(view, parts, got.map(([, , s]) => Math.max(0, s.a.length - 1))), t = new Triangles(m.box), a = [], b = [], of = [], around = sight.box.wider(.05); let first = 0; m.middles = new Float32Array(3 * m.n);
     got.forEach(([d, o, s], k) => {
       for (let c = 0; c < m.counts[k]; c++) {
         const planes = slice(d, o.a, s.a[c], s.a[c + 1], sight), solid = planes && (sight.axes[2] < 0 ? polygon(planes, around) : polyhedron(planes, around)); if (!solid) continue;
+        m.middles.set(middleOf(solid.corners), 3 * (first + c));
         for (const f of solid.faces) for (let i = 1; i + 1 < f.length; i++) t.add(solid.corners[f[0]], solid.corners[f[i]], solid.corners[f[i + 1]], first + c);
         if (!item.options.bare) for (const [u, v] of solid.edges) { a.push(...solid.corners[u]); b.push(...solid.corners[v]); of.push(first + c); }
       }
@@ -140,6 +142,7 @@ function ends(q, e, box) {
   }
   return [a, b];
 }
+const middleOf = corners => corners.reduce((s, p) => plus(s, p, 1 / corners.length), [0, 0, 0]);
 function lines(m, of, a, b) { const l = m.lines = m.layer(a.length / 3, 1, of, { 0: [a, 3], 1: [b, 3] }); l.a = a; l.b = b; return l; }
 
 class Triangles {                            // each with its own corners: the light is that of a flat face

@@ -360,3 +360,29 @@ def test_dots_are_smaller_when_they_are_many( tmp_path, browser, serve ):
         return sum( browser.js( f"{ PIXEL }( 0, { W / 2 + .5 * .96 * W + d / 2 }, { H / 2 } )" )[ 0 ] > 128 for d in range( -10, 11 ) ) / 2
     few, many = width( 10, "few" ), width( 5000, "many" )
     assert 5 <= few <= 7 and 2 <= many <= 3.5, ( few, many )
+
+
+def test_the_light_from_everywhere( tmp_path, browser, serve ):
+    """on a floor, at the foot of a wall so high that it hides a quarter of the sphere, half of the light is left; far from it, all"""
+    with sviz.View( tmp_path ) as view:
+        floor, wall = [ [ -1, -1, 0 ], [ 1, -1, 0 ], [ 1, 1, 0 ], [ -1, 1, 0 ] ], [ [ 0, -1, 0 ], [ 0, 1, 0 ], [ 0, 1, 1 ], [ 0, -1, 1 ] ]
+        a = view.scene( "A", camera = { "toward": [ 0, 0, -1 ], "up": [ 0, 1, 0 ], "parallel": True }, occlusion = True ); f = a.faces( "f", color = "#808080" ); f.set( floor + wall, [ [ 0, 1, 2, 3 ], [ 4, 5, 6, 7 ] ] )
+        view.scene( "B", items = [ f ], camera = { "toward": [ 0, 0, -1 ], "up": [ 0, 1, 0 ], "parallel": True } )
+    shown( browser, serve( tmp_path ), 2, width = 1000, height = 500 ); time.sleep( 1 )
+    W, H = browser.js( "( c => [ c.clientWidth, c.clientHeight ] )( document.querySelector( '.sviz-scene canvas' ) )" ); k = min( W, H ) * .96 / 2; at = lambda s, x: browser.js( f"{ PIXEL }( { s }, { W / 2 + x * k }, { H / 2 } )" )[ 0 ]
+    browser.js( "for ( const t of document.querySelectorAll( '.sviz-title' ) ) t.click()" )
+    lit = lambda x: ( at( 0, x ) / at( 1, x ) - .12 ) / .98; assert abs( lit( .06 ) - .5 ) < .08 and abs( lit( -.06 ) - .5 ) < .08 and lit( .9 ) > .85 and lit( .06 ) < lit( .3 ) < lit( .9 ) and browser.said() == []
+
+
+def test_the_cut_takes_whole_elements( tmp_path, browser, serve ):
+    """two balls whose middles are on each side of the cut, which goes through both: one is there, the other is not"""
+    with sviz.View( tmp_path ) as view:
+        look = { "toward": [ 0, 0, -1 ], "up": [ 0, 1, 0 ], "parallel": True }; s = view.scene( "S", cut = [ 0, -2, -2 ], entire = True, camera = look ); s.cloud( "c", color = "#fff" ).set( [ [ -.1, .5, 0 ], [ .1, -.5, 0 ] ], radius = .3 )
+        box = lambda x, y: ( [ [ 1, 0, 0 ], [ -1, 0, 0 ], [ 0, 1, 0 ], [ 0, -1, 0 ], [ 0, 0, 1 ], [ 0, 0, -1 ] ], [ x + .3, .3 - x, y + .3, .3 - y, .3, .3 ] )
+        view.scene( "C", cut = [ 0, -2, -2 ], entire = True, camera = look ).cells( "c", color = "#fff" ).set( [ box( -.1, .5 ), box( .1, -.5 ) ], box = ( [ -1, -1, -1 ], [ 1, 1, 1 ] ) )
+    shown( browser, serve( tmp_path ), 2, width = 1000, height = 500 ); time.sleep( .3 )
+    seen = """( k => { const c = document.querySelectorAll( '.sviz-scene canvas' )[ k ], a = c.getContext( '2d' ).getImageData( 0, 0, c.width, c.height ), n = [ 0, 0 ], right = [ 0, 0 ];
+        for ( let y = 0; y < c.height; y++ ) for ( let x = 0; x < c.width; x++ ) if ( a.data[ 4 * ( y * c.width + x ) ] > 60 ) { n[ +( y > c.height / 2 ) ]++; } return n; } )"""
+    for k in ( 0, 1 ):
+        up, down = browser.js( f"{ seen }( { k } )" ); assert up > 1000 and down == 0, ( k, up, down )
+    assert browser.said() == []

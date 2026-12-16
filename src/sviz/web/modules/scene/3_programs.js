@@ -1,6 +1,7 @@
 // ── 3. programs ──────────────────────────────────────────────────────────────
 //
-// An attribute has the same place in all of them: 0 the position, 1 a second one, 2 the radius, 3 the colour, 4 the value, 5 the ellipse, 6 the density.
+// An attribute has the same place in all of them: 0 the position, 1 a second one, 2 the radius, 3 the colour, 4 the value, 5 the ellipse, 6 the density,
+// 7 the middle of the element: where it is for the cut, when the cut takes whole elements away ( uEntire ).
 // A value that is not a number is NONE ( a card may be built not to know them ).
 
 const NONE = -3e38;
@@ -24,7 +25,7 @@ const POINT = `#version 300 es
 layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNext; layout(location = 2) in float aRad; layout(location = 3) in vec4 aCol;
 layout(location = 4) in float aVal; layout(location = 5) in vec4 aMat; layout(location = 6) in float aAmp;
 uniform mat4 uAll; uniform mat4 uView; uniform float uPixels; uniform float uParallel; uniform vec2 uHalf; uniform float uScale; uniform float uDot; uniform float uMix; uniform float uGrow;
-uniform float uByDepth; uniform vec2 uDepth; uniform float uBall;
+uniform float uByDepth; uniform vec2 uDepth; uniform float uBall; uniform float uEntire; uniform vec3 uCutS; uniform vec3 uCutC;
 out vec4 vCol; out vec3 vC; out float vR; out vec2 vD; out float vAmp;` + COLOUR + `
 // a point is a square of its size ON SCREEN, one instance ( gl_PointSize stops at 64 to 511 pixels )
 const vec2 CORNER[6] = vec2[6](vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(1.0, 1.0), vec2(-1.0, -1.0), vec2(1.0, 1.0), vec2(-1.0, 1.0));
@@ -34,6 +35,7 @@ vec3 byDepth(float t) {                                // warm in front, cool be
 }
 void main() {
   vec3 p = uMix > 0.0 ? mix(aPos, aNext, uMix) : aPos;
+  if (uEntire > 0.5 && all(greaterThan((p - uCutC) * uCutS, vec3(0.0)))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec4 c = uAll * vec4(p, 1.0), q = uView * vec4(p, 1.0);
   float perWorld = uPixels / (uParallel > 0.5 ? 1.0 : max(-q.z, 1e-30));                                  // pixels per unit of length, there
   float r = aRad > 0.0 ? aRad * uScale : uDot / perWorld, px = max(r * perWorld, 0.5);                    // without a radius: so many pixels
@@ -103,9 +105,9 @@ void main() {
 }`],
 
   faces: [`#version 300 es
-layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; layout(location = 3) in vec4 aCol; layout(location = 4) in float aVal;
-uniform mat4 uAll; uniform mat4 uView; out vec4 vCol; out vec3 vN; out vec3 vW;` + COLOUR + `
-void main() { vW = aPos; gl_Position = uAll * vec4(aPos, 1.0); vN = mat3(uView) * aNrm; vCol = painted(aCol, aVal); }`, `#version 300 es
+layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; layout(location = 3) in vec4 aCol; layout(location = 4) in float aVal; layout(location = 7) in vec3 aMid;
+uniform mat4 uAll; uniform mat4 uView; uniform float uEntire; out vec4 vCol; out vec3 vN; out vec3 vW;` + COLOUR + `
+void main() { vW = uEntire > 0.5 ? aMid : aPos; gl_Position = uAll * vec4(aPos, 1.0); vN = mat3(uView) * aNrm; vCol = painted(aCol, aVal); }`, `#version 300 es
 precision highp float;
 in vec4 vCol; in vec3 vN; in vec3 vW; out vec4 oCol; uniform float uBall;` + CUT + `
 void main() {                                          // lit from the front on BOTH sides: the inside of an open shape stays readable
@@ -114,11 +116,11 @@ void main() {                                          // lit from the front on 
 }`],
 
   edges: [`#version 300 es
-layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNext; layout(location = 3) in vec4 aCol; layout(location = 4) in float aVal;
-uniform mat4 uAll; uniform vec2 uHalf; uniform float uWidth; uniform vec4 uTint; out vec4 vCol; out vec3 vW; out float vAlong;` + COLOUR + `
+layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNext; layout(location = 3) in vec4 aCol; layout(location = 4) in float aVal; layout(location = 7) in vec3 aMid;
+uniform mat4 uAll; uniform float uEntire; uniform vec2 uHalf; uniform float uWidth; uniform vec4 uTint; out vec4 vCol; out vec3 vW; out float vAlong;` + COLOUR + `
 const vec2 CORNER[6] = vec2[6](vec2(0.0, -1.0), vec2(1.0, -1.0), vec2(1.0, 1.0), vec2(0.0, -1.0), vec2(1.0, 1.0), vec2(0.0, 1.0));
 void main() {                                          // an edge is one instance, widened ON SCREEN ( a card draws lines of one pixel )
-  vec2 k = CORNER[gl_VertexID]; vW = mix(aPos, aNext, k.x);
+  vec2 k = CORNER[gl_VertexID]; vW = uEntire > 0.5 ? aMid : mix(aPos, aNext, k.x);
   vec4 a = uAll * vec4(aPos, 1.0), b = uAll * vec4(aNext, 1.0), c = mix(a, b, k.x);
   vec2 d = b.xy / max(b.w, 1e-30) * uHalf - a.xy / max(a.w, 1e-30) * uHalf; float l = length(d); d = l > 1e-6 ? d / l : vec2(1.0, 0.0);
   c.xy += vec2(-d.y, d.x) * (uWidth * 0.5 * k.y) / uHalf * c.w;
@@ -232,8 +234,23 @@ void main() {
 precision highp float; precision highp int;
 uniform sampler2D uPicture; uniform sampler2D uDepths; uniform float uNear; uniform float uFar; uniform float uParallel; uniform float uRef; uniform float uRelief; uniform float uStep;
 uniform float uContact; uniform float uReach; uniform float uPixels; uniform vec2 uSize; out vec4 oCol;
+uniform mat4 uP; uniform mat4 uView; uniform highp sampler2DArrayShadow uSky; uniform vec3 uSkyTo[64]; uniform int uSkyNb; uniform vec4 uSkyBall;
 float depth(ivec2 p) { float z = 2.0 * texelFetch(uDepths, p, 0).r - 1.0; return uParallel > 0.5 ? 0.5 * (uNear + uFar + z * (uFar - uNear)) : 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
 ivec2 near(ivec2 c, vec2 d) { return clamp(c + ivec2(round(d)), ivec2(0), ivec2(uSize) - 1); }
+vec3 seen(ivec2 p) { float z = depth(p); vec2 q = ((vec2(p) + 0.5) / uSize * 2.0 - 1.0) / vec2(uP[0][0], uP[1][1]); return vec3(uParallel > 0.5 ? q : q * z, -z); }      // what this pixel shows, for the camera
+vec3 along(ivec2 c, vec3 p, vec2 d) {                  // from a pixel to the next one, on the side where the surface goes on
+  vec3 a = seen(near(c, d)) - p, b = p - seen(near(c, -d)); return a == vec3(0.0) ? b : b == vec3(0.0) || abs(a.z) < abs(b.z) ? a : b;
+}
+float lit(ivec2 c) {                                   // the part of the light from everywhere that reaches this pixel ( see 7_light )
+  vec3 p = seen(c), n = normalize(cross(along(c, p, vec2(1.0, 0.0)), along(c, p, vec2(0.0, 1.0)))); mat3 turn = transpose(mat3(uView)); n = turn * n;
+  vec3 q = (turn * (p - uView[3].xyz) - uSkyBall.xyz) / uSkyBall.w + 0.006 * n; float sum = 0.0, all_ = 1e-6;      // ( a little off the surface, more than a pixel of the depths )
+  for (int i = 0; i < uSkyNb; i++) {
+    vec3 to = uSkyTo[i]; float k = dot(n, to); if (k <= 0.0) continue;
+    vec3 side = normalize(cross(abs(to.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), to)), up = cross(to, side);
+    all_ += k; sum += k * texture(uSky, vec4(0.5 + 0.5 * dot(side, q), 0.5 + 0.5 * dot(up, q), float(i), 0.5 - 0.5 * dot(to, q)));
+  }
+  return sum / all_;
+}
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy); float z = depth(c), s = 0.0, shade, ref = uParallel > 0.5 ? uRef : z;      // ( in perspective, relative to the depth )
   for (int i = 0; i < 8; i++) { float a = 0.7853982 * float(i); s += max(0.0, z - depth(near(c, uStep * vec2(cos(a), sin(a))))) / ref; }
@@ -246,6 +263,7 @@ void main() {
     }
     shade *= 1.0 - uContact * sum / 24.0;
   }
+  if (uSkyNb > 0 && texelFetch(uDepths, c, 0).r < 0.99999) shade *= 0.12 + 0.98 * lit(c);
   oCol = vec4(texelFetch(uPicture, c, 0).rgb * shade, 1.0);
 }`],
 };

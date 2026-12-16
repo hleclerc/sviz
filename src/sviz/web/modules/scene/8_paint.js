@@ -1,4 +1,4 @@
-// ── 7. paint ─────────────────────────────────────────────────────────────────
+// ── 8. paint ─────────────────────────────────────────────────────────────────
 //
 // One picture of a scene `s`: what it shows ( s.things: { item, made, next, colour } ), from where ( s.camera ), and how ( s.look ). It is left in the canvas of the card, from its
 // lower left corner, w × h pixels.
@@ -9,14 +9,29 @@ function dotRadius({ things, flat, look, ratio }, w, h) {
   return ratio * Math.max(look.least, Math.min(look.dot, .08 * Math.sqrt(w * h / Math.max(1, nb)) / ratio));
 }
 
+// the three planes of the corner taken away, for a camera
+function cutPlanes(cut, view) {
+  return cut ? [0, 1, 2].flatMap(k => { const n = [0, 1, 2].map(r => cut.side[k] * view[4 * k + r]), q = [0, 1, 2].map(r => view[r] * cut.at[0] + view[4 + r] * cut.at[1] + view[8 + r] * cut.at[2] + view[12 + r]); return [...n, dot(n, q)]; }) : new Array(12).fill(0);
+}
+
 function paint(s, w, h) {
   const { gl } = card, { camera, things, look, flat } = s, box = things.reduce((b, t) => b.join(t.made.box), new Box().join(s.box));
   if (box.empty) box.add([-1, -1, flat ? 0 : -1], [1, 1, flat ? 0 : 1]);
   const m = camera.matrices(box), cut = !flat && s.cut.on, pixels = camera.parallel ? h / 2 / camera.half : h / 2 / Math.tan(OPENING / 2), of = kind => things.filter(t => t.item.kind === kind);
-  const corner = cut ? [0, 1, 2].flatMap(k => { const n = [0, 1, 2].map(r => s.cut.side[k] * m.view[4 * k + r]), q = [0, 1, 2].map(r => m.view[r] * s.cut.at[0] + m.view[4 + r] * s.cut.at[1] + m.view[8 + r] * s.cut.at[2] + m.view[12 + r]); return [...n, dot(n, q)]; }) : new Array(12).fill(0);
-  const size = [w, h], all = { uAll: m.all, uView: m.view, uP: m.P, uPixels: pixels, uParallel: +camera.parallel, uHalf: [w / 2, h / 2], uSize: size, uDepth: m.depth, uCut: +cut, uCutS: s.cut.side, uCutC: s.cut.at, uCutP: corner,
+  const entire = cut && s.cut.entire;         // ( the cut takes whole elements: a ball is there or not, then nothing cuts it )
+  const size = [w, h], all = { uAll: m.all, uView: m.view, uP: m.P, uPixels: pixels, uParallel: +camera.parallel, uHalf: [w / 2, h / 2], uSize: size, uDepth: m.depth, uCut: +cut, uCutS: s.cut.side, uCutC: s.cut.at, uCutP: cutPlanes(cut && s.cut, m.view), uEntire: +entire,
     uBall: +!flat, uFlat: +flat, uBoxLo: flat ? [-1e30, -1e30, -1e30] : s.box.lo, uBoxHi: flat ? [1e30, 1e30, 1e30] : s.box.hi, uScale: look.size, uDot: dotRadius(s, w, h) * look.size, uMix: 0, uGrow: 0, uByDepth: 0, uAlpha: 1, uDash: 0 };
-  const sums = sumOf(s, cut), shaded = !flat && (look.relief || look.contact) && !sums, last = shaded ? card.target("picture").f : null;
+  const sums = sumOf(s, cut), shaded = !flat && (look.relief || look.contact || look.occlusion) && !sums, last = shaded ? card.target("picture").f : null;
+
+  // what stops the light: the faces one does not see through, and the balls
+  const light = shaded && look.occlusion ? lightOf(s, box, cut, sight => {
+    for (const t of things) for (const l of [t.made.faces, t.made.radii && t.made.points]) {
+      if (!l || l === t.made.faces && t.colour[3] * look.opacity < .5) continue;
+      for (const p of [0, 1, 2, 3, 4, 5]) card.attribute(p, ...(p !== 1 && l.buffers[p] || [null]), l.each); if (entire) card.attribute(7, l.middles() || null, 3, l.each);
+      const ball = l === t.made.points; card.use(ball ? "points" : "faces", { ...all, ...sight, uCut: +(cut && !(ball && entire)), uPaint: 0, uCol: [1, 1, 1, 1] });
+      if (ball) gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, l.n); else gl.drawArrays(gl.TRIANGLES, 0, l.n);
+    }
+  }) : null;
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, last); gl.viewport(0, 0, w, h); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, w, h);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -25,6 +40,7 @@ function paint(s, w, h) {
   // the attributes of a layer, and the uniforms its colours ask for
   const dress = (layer, thing) => {
     for (const p of [0, 1, 2, 5]) if (layer.buffers[p]) card.attribute(p, ...layer.buffers[p], layer.each); else if (p) card.attribute(p, null);
+    if (entire) card.attribute(7, layer.middles() || null, 3, layer.each);
     const own = layer.colours(), value = s.field && layer.values(s.field);
     card.attribute(3, own || null, 4, layer.each, true); card.attribute(4, value || [NONE], 1, layer.each);
     return { uPaint: (own ? 1 : 0) + (value ? 2 : 0), uCol: thing.colour, uRamp: card.ramp(s.ramp), uRange: s.range || [0, 1] };
@@ -55,7 +71,7 @@ function paint(s, w, h) {
   const points = (t, more = {}) => {
     const l = t.made.points, own = dress(l, t), next = s.phase > 0 && t.next && t.next !== t.made && t.next.n === t.made.n ? t.next.points : null;
     if (next) card.attribute(1, ...next.buffers[0], 1);
-    return { ...all, ...own, uMix: next ? s.phase : 0, uByDepth: +(!flat && look.byDepth && !(own.uPaint & 2)), ...more };
+    return { ...all, ...own, uMix: next ? s.phase : 0, uByDepth: +(!flat && look.byDepth && !(own.uPaint & 2)), uCut: +(cut && !entire), ...more };
   };
   const under = t => flat && !!t.made.radii, clouds = when => {
     for (const t of of("cloud")) if (when(t) && !(sums && sums.clouds.includes(t))) { card.use("points", points(t)); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, t.made.n); }
@@ -78,10 +94,10 @@ function paint(s, w, h) {
   clouds(t => !under(t));
 
   if (sums) {
-    const through = +sums.through, into = card.target("sums", true), balls = sums.source === 1 ? [] : sums.clouds, v = sums.volume && sums.volume.made;
+    const sliced = { uCut: +cut, uEntire: 0 }, through = +sums.through, into = card.target("sums", true), balls = sums.source === 1 ? [] : sums.clouds, v = sums.volume && sums.volume.made;
     const amp = t => { const d = t.item.options.density, a = typeof d === "string" ? t.made.points.values(d) : [d ?? 1]; card.attribute(6, a || [0], 1, 1); };
     gl.bindFramebuffer(gl.FRAMEBUFFER, into.f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE);
-    for (const t of balls) { card.use("sum", points(t, { uThrough: through, uPower: t.item.options.power || 1, uGrow: .15, uScale: 1 })); amp(t); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, t.made.n); }
+    for (const t of balls) { card.use("sum", points(t, { ...sliced, uThrough: through, uPower: t.item.options.power || 1, uGrow: .15, uScale: 1 })); amp(t); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, t.made.n); }
     if (!s.top[sums.key] && s.settled) s.top[sums.key] = v ? (through && v.through || Math.max(...v.range.map(Math.abs))) : largest(w, h);      // ( what is compared to a volume is in its unit )
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.enable(gl.DEPTH_TEST); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const level = v && look.lines && !through ? sums.volume.item.options.levels || [.15 * v.range[1], .6 * v.range[1]] : [], lo = v && [...v.box.lo], hi = v && [...v.box.hi];
@@ -90,13 +106,13 @@ function paint(s, w, h) {
     card.use("shown", { ...all, uThrough: through, uSum: into.colour, uRamp: card.ramp("inferno"), uTop: s.shownTop, uDark: +s.dark, uSource: sums.source, uVolume: v ? v.texture : card.empty ??= card.texture(new Uint8Array(1), "u1", [1, 1, 1]).t, uUnit: v ? v.unit : 0,
       uVolumeLo: lo || [0, 0, 0], uVolumeHi: hi || [1, 1, 1], uLevels: [0, 1, 2, 3].map(k => level[k] ?? 0), uNbLevels: Math.min(4, level.length) });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (look.rims) for (const t of balls) { gl.disable(gl.DEPTH_TEST); card.use("rims", points(t, { uThrough: through, uGrow: .15, uScale: 1 })); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, t.made.n); }
+    if (look.rims) for (const t of balls) { gl.disable(gl.DEPTH_TEST); card.use("rims", points(t, { ...sliced, uThrough: through, uGrow: .15, uScale: 1 })); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, t.made.n); }
   }
 
   if (shaded) {
     const from = card.target("picture"), typical = Math.max(0, ...of("cloud").map(t => t.made.typical));
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    card.use("relief", { ...all, uPicture: from.colour, uDepths: from.depths, uNear: m.near, uFar: m.far, uRef: box.radius, uRelief: look.relief ? 200 : 0, uStep: 1.5 * s.ratio, uContact: look.contact ? .55 : 0, uReach: typical ? 5 * typical * look.size : .06 * box.radius });
+    card.use("relief", { ...all, uPicture: from.colour, uDepths: from.depths, uNear: m.near, uFar: m.far, uRef: box.radius, uRelief: look.relief ? 200 : 0, uStep: 1.5 * s.ratio, uContact: look.contact && !light ? .55 : 0, uSky: light && light.depths, uSkyNb: light ? light.done : 0, uSkyTo: SKY_TO.flat(), uSkyBall: light ? [...light.box.centre, light.box.radius] : [0, 0, 0, 1], uReach: typical ? 5 * typical * look.size : .06 * box.radius });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   gl.disable(gl.SCISSOR_TEST);

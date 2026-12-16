@@ -34,7 +34,7 @@ class Card {
         case gl.FLOAT_VEC4: gl.uniform4fv(u.at, v); break;
         case gl.FLOAT_MAT4: gl.uniformMatrix4fv(u.at, false, v); break;
         case gl.INT: gl.uniform1i(u.at, v); break;
-        default: gl.activeTexture(gl.TEXTURE0 + u.unit); gl.bindTexture(u.type === gl.SAMPLER_3D ? gl.TEXTURE_3D : gl.TEXTURE_2D, v);
+        default: gl.activeTexture(gl.TEXTURE0 + u.unit); gl.bindTexture(u.type === gl.SAMPLER_3D ? gl.TEXTURE_3D : u.type === gl.SAMPLER_2D_ARRAY_SHADOW ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, v);
       }
     }
   }
@@ -49,7 +49,7 @@ class Card {
     const uniforms = {}; let unit = 0; gl.useProgram(it);
     for (let i = 0; i < gl.getProgramParameter(it, gl.ACTIVE_UNIFORMS); i++) {
       const { name, type } = gl.getActiveUniform(it, i), u = uniforms[name.replace("[0]", "")] = { type, at: gl.getUniformLocation(it, name) };
-      if (type === gl.SAMPLER_2D || type === gl.SAMPLER_3D) gl.uniform1i(u.at, u.unit = unit++);
+      if (type === gl.SAMPLER_2D || type === gl.SAMPLER_3D || type === gl.SAMPLER_2D_ARRAY_SHADOW) gl.uniform1i(u.at, u.unit = unit++);
     }
     return { it, uniforms };
   }

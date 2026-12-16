@@ -20,6 +20,8 @@ class Scene( Window ):
              direction one looks in ), `up`, `target`, `distance`, `parallel` ( True: no perspective )
     cut      3D: a corner taken away when the page opens, to see inside. True: from the middle; [ x, y, z ]: from there; False: none
     octant   the sides of the corner taken away, one sign per axis: "+++" is x, y and z above `cut`
+    entire   the cut takes whole balls, faces and cells away, those whose middle is in the corner, instead of going through them
+    occlusion   3D: the light comes from everywhere, so that hollows are dark: what is in front of what, in a packing or a foam, is then read at once
     show     the balls of a cloud that has a density, and the volumes: "spheres", on the faces of the "cut" ( in 2D, in the plane ), or summed along
              the lines of sight, "through"
     source   what is summed when there are both: "cloud", "volume" or their "difference"
@@ -35,7 +37,7 @@ class Scene( Window ):
     kind = "scene"
 
     def __init__( self, view, title = "", *, items = (), camera = None, cut = None, octant = "+++", show = "spheres", source = None, top = None,
-                  rims = False, opacity = 1.0, by_depth = False, smooth = False, background = None, height = None, **of_window ):
+                  rims = False, opacity = 1.0, by_depth = False, entire = False, occlusion = False, smooth = False, background = None, height = None, **of_window ):
         if show not in SHOWN or source not in ( None, *SOURCES ):
             raise ValueError( f"show: one of { SHOWN }; source: one of { SOURCES }" )
         if len( octant ) != 3 or set( octant ) - set( "+-" ):
@@ -50,7 +52,7 @@ class Scene( Window ):
         super().__init__( view, title, items = [ i.id for i in items ] or None, camera = camera,
             cut = cut if cut is None or isinstance( cut, bool ) else [ float( c ) for c in cut ], octant = None if octant == "+++" else octant, uncut = cut is False and isinstance( camera, int ),
             show = None if show == "spheres" else show, source = source, top = None if top is None else float( top ), smooth = smooth,
-            rims = rims, opacity = None if opacity == 1 else float( opacity ), by_depth = by_depth, background = background, height = height, **of_window )
+            rims = rims, opacity = None if opacity == 1 else float( opacity ), by_depth = by_depth, entire = entire, occlusion = occlusion, background = background, height = height, **of_window )
 
     def show( self, item ):
         """an item of another scene of the view, seen here too from now on"""
