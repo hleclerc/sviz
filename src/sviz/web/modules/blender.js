@@ -2,13 +2,13 @@
 //
 //   1. the service   who answers: errand, which starts it once a person authorized it, or the address said by ?blender=
 //   2. the picture   what is shown, sent as arrays when it changed, then the picture asked for, over the scene until it is drawn again
-//   3. attach        the section of the panel
+//   3. attach        the section of the panel: a picture when it is asked for, or each time the view is at rest
 
 const WORDS = {
-  en: { title: "Blender", render: "picture of this view", again: "try again", steps: "quality", size: "size", on: "on", sending: "sending the scene…", working: n => `Blender: ${n} samples…`, done: (n, t) => `${n} samples, ${t} s`, moved: "the view changed: the picture is dropped",
-    without: "Blender is started by errand: open this view with `errand open`. Without errand: python -m sviz blender --port 8123, then ?blender=http://127.0.0.1:8123 at the end of the address of this page." },
-  fr: { title: "Blender", render: "image de cette vue", again: "réessayer", steps: "qualité", size: "taille", on: "sur", sending: "envoi de la scène…", working: n => `Blender : ${n} échantillons…`, done: (n, t) => `${n} échantillons, ${t} s`, moved: "la vue a changé : l'image est abandonnée",
-    without: "C'est errand qui lance Blender : ouvrir cette vue avec `errand open`. Sans errand : python -m sviz blender --port 8123, puis ?blender=http://127.0.0.1:8123 au bout de l'adresse de cette page." },
+  en: { title: "Blender", render: "picture of this view", again: "try again", rest: "made again at rest", steps: "quality", size: "size", on: "on", asking: "asking errand…", sending: "sending the scene…", working: n => `Blender: ${n} samples…`, done: (n, t) => `${n} samples, ${t} s`, moved: "the view changed: the picture is dropped",
+    without: "No errand serves this page, and it is what starts Blender: open this view with `errand open`. Without errand: python -m sviz blender --port 8123, then ?blender=http://127.0.0.1:8123 at the end of the address of this page." },
+  fr: { title: "Blender", render: "image de cette vue", again: "réessayer", rest: "refaite au repos", steps: "qualité", size: "taille", on: "sur", asking: "demande à errand…", sending: "envoi de la scène…", working: n => `Blender : ${n} échantillons…`, done: (n, t) => `${n} échantillons, ${t} s`, moved: "la vue a changé : l'image est abandonnée",
+    without: "Cette page n'est pas servie par errand, qui lance Blender : ouvrir cette vue avec `errand open`. Sans errand : python -m sviz blender --port 8123, puis ?blender=http://127.0.0.1:8123 au bout de l'adresse de cette page." },
 };
 const CSS = ".sviz-blender{position:absolute;inset:0;width:100%;height:100%;pointer-events:none} .sviz-asked{font-size:12px;line-height:1.45;overflow-wrap:anywhere;max-width:340px}";
 
@@ -30,11 +30,20 @@ const described = version => ({
 });
 const byHand = () => new URLSearchParams(location.search).get("blender"), json = (url, o) => fetch(url, o).then(async r => ({ ok: r.ok, said: await r.json().catch(() => null) }), () => ({ ok: false, said: null }));
 
+// errand answers in the directory that it opened: that of this page, or one above it when the view is a part of a larger page. { at: its address, machines }, or null
+async function errand() {
+  for (let at = new URL(".", location.href); ; at = new URL("..", at)) {
+    const { ok, said } = await json(new URL(".errand/machines", at)); if (ok && Array.isArray(said)) return { at, machines: said };
+    if (at.pathname === "/") return null;
+  }
+}
+
 // { url }, or { why, html }: html is what errand says of it, with its button to set it up, as it is
-async function service(view, on, words) {
+async function service(view, from, on, words) {
   if (byHand()) return { url: byHand().replace(/\/?$/, "/") };
-  const { ok, said } = await json(".errand/srv", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...described(view.pin.version), ...(on ? { on } : {}) }) });
-  return ok && said && said.url ? said : said && said.error ? said : { why: words.without };
+  if (!from) return { why: words.without };
+  const { ok, said } = await json(new URL(".errand/srv", from.at), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...described(view.pin.version), ...(on ? { on } : {}) }) });
+  return ok && said && said.url ? { url: new URL(said.url, from.at).href } : said && said.error ? said : { why: "errand: no answer" };
 }
 
 // ── 2. the picture ───────────────────────────────────────────────────────────
@@ -49,7 +58,7 @@ function packed(o) {
 const post = async (url, body) => { const r = await fetch(url, { method: "POST", body }); if (!r.ok && r.status !== 409) throw new Error(`Blender: ${r.status} ${await r.text()}`); return r; };
 
 class Pictures {
-  constructor(w, box) { Object.assign(this, { w, box, url: null, sent: null, name: null, img: null, drawn: "" }); }
+  constructor(w, box, dropped) { Object.assign(this, { w, box, dropped, url: null, sent: null, name: null, img: null, drawn: "" }); }
   async scene() {
     const s = this.w.module.solids(), same = this.sent && s.stamp.length === this.sent.length && s.stamp.every((v, i) => v === this.sent[i]);
     if (!same || !this.name) { this.name = null; this.name = (await (await post(this.url + "scene", packed(s.scene))).json()).scene; this.sent = s.stamp; }
@@ -62,36 +71,39 @@ class Pictures {
   // over the scene, until it is drawn again: it would no longer be a picture of it
   show(blob) {
     this.drop(); this.img = document.createElement("img"); this.img.className = "sviz-blender"; this.img.alt = ""; this.img.src = URL.createObjectURL(blob); this.box.querySelector("canvas").after(this.img);
-    this.seen = new MutationObserver(() => this.drop()); this.seen.observe(this.box, { attributes: true, attributeFilter: ["data-drawn"] });
+    this.seen = new MutationObserver(() => { this.drop(); this.dropped(); }); this.seen.observe(this.box, { attributes: true, attributeFilter: ["data-drawn"] });
   }
   drop() { if (!this.img) return; this.seen.disconnect(); URL.revokeObjectURL(this.img.src); this.img.remove(); this.img = null; this.blob = null; }
 }
 
 // ── 3. attach ────────────────────────────────────────────────────────────────
 
-let styled = false;
+let styled = false, found = null;             // `found`: where errand answers, the same for all the scenes of the page
 export function attach(w) {
-  const { view } = w, words = WORDS[view.lang], box = w.body.querySelector(".sviz-scene"), it = new Pictures(w, box), kept = "sviz.blender.on"; if (!styled) { styled = true; view.element("style", "", document.head, CSS); }
-  let samples = 128, scale = devicePixelRatio > 1 ? 2 : 1, busy = false, said = "", refused = null, machines = null, on = ""; try { on = localStorage.getItem(kept) || ""; } catch { }
-  const say = t => { said = t; w.panel.fill(); };
+  const { view } = w, words = WORDS[view.lang], box = w.body.querySelector(".sviz-scene"), it = new Pictures(w, box, () => say("")), kept = "sviz.blender.on"; if (!styled) { styled = true; view.element("style", "", document.head, CSS); }
+  let samples = 128, scale = devicePixelRatio > 1 ? 2 : 1, busy = false, said = "", refused = null, machines = [], on = "", rest = false, soon = 0; try { on = localStorage.getItem(kept) || ""; } catch { }
+  const say = (t, look) => { said = t; w.panel.fill(); if (look) w.panel.box?.querySelector(".sviz-asked")?.scrollIntoView({ block: "nearest" }); };
   async function render() {
-    if (busy) return; busy = true; refused = null;
+    if (busy) return; busy = true; refused = null; clearTimeout(soon);
     try {
-      if (!machines && !byHand()) { const m = await json(".errand/machines"); machines = m.ok && Array.isArray(m.said) ? m.said : []; if (!machines.some(o => o.id === on)) on = ""; }
-      const got = await service(view, on, words); if (!got.url) { refused = got; return say(""); }
-      it.url = got.url; say(words.sending); const first = box.dataset.drawn, t = performance.now();
+      if (!byHand()) { say(words.asking, true); const from = await (found ??= errand()); if (from) machines = from.machines; else found = null; if (!machines.some(o => o.id === on)) on = ""; }
+      const got = await service(view, await found, on, words); if (!got.url) { refused = got; rest = false; return say("", true); }
+      it.url = got.url; say(words.sending, true); const first = box.dataset.drawn, t = performance.now();
       for (const n of samples > 16 ? [8, samples] : [samples]) {
         say(words.working(n)); const blob = await it.make(n, n === 8 && samples > 16 ? scale / 2 : scale); if (box.dataset.drawn !== first) return say(words.moved);
         it.show(blob); it.blob = blob; say(words.done(n, ((performance.now() - t) / 1000).toFixed(1)));
       }
-    } catch (e) { console.error(e); say(e.message); } finally { busy = false; }
+    } catch (e) { console.error(e); rest = false; say(e.message, true); } finally { busy = false; if (rest && !it.img) later(); }
   }
+  // at rest: nothing was drawn for a while, the arrays are there, and no axis is played
+  const later = () => { clearTimeout(soon); if (rest) soon = setTimeout(() => { if (busy || it.img) return; if (w.clock.playing >= 0 || w.module.settled && !w.module.settled()) return later(); render(); }, 500); };
+  new MutationObserver(later).observe(box, { attributes: true, attributeFilter: ["data-drawn"] });
   w.panel.section(words.title, kit => {
     const row = kit.buttons(); kit.button(refused ? words.again : words.render, render, row);
     if (it.blob) kit.button("PNG", async () => (await view.load("export")).keep(it.blob, w.name, "png"), row);
+    const e = view.element("div", "sviz-asked", kit.box); if (refused && refused.html) e.innerHTML = refused.html; else e.textContent = refused ? refused.why || refused.error : said;
+    kit.check(words.rest, rest, v => { rest = v; if (v && !it.img) render(); });
     kit.select(words.steps, [16, 128, 512, 2048].map(n => [n, n]), samples, v => { samples = +v; }); kit.select(words.size, [1, 2, 4].map(k => [k, "× " + k]), scale, v => { scale = +v; });
-    if (machines && machines.length > 1) kit.select(words.on, machines.map(m => [m.here ? "" : m.id, m.name]), on, v => { on = v; try { localStorage.setItem(kept, on); } catch { } });
-    if (refused) { const e = view.element("div", "sviz-asked", kit.box); if (refused.html) e.innerHTML = refused.html; else e.textContent = refused.why || refused.error; }
-    kit.text(said);
+    if (machines.length > 1) kit.select(words.on, machines.map(m => [m.here ? "" : m.id, m.name]), on, v => { on = v; try { localStorage.setItem(kept, on); } catch { } });
   }, !!byHand());
 }

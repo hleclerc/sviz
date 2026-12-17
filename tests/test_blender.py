@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import browser as of_tests
 import sviz
 from sviz.blender import geometry, launch as launching
 
@@ -173,6 +174,37 @@ def test_whole_elements_are_chosen_by_the_page( tmp_path, browser, serve, answer
     browser.open( f"{ serve( tmp_path ) }?blender={ answers[ 0 ] }" ); browser.until( "document.querySelector( '.sviz-scene' )?.dataset.settled === 'true'" )
     browser.js( "document.querySelector( '.sviz-title' ).click()" ); browser.until( f"!!{ ASK }" ); browser.js( f"{ ASK }.click()" ); browser.until( f"{ OVER } === 1" )
     assert Told.scenes[ 0 ][ "cut" ] is None and np.allclose( Told.scenes[ 0 ][ "balls" ][ 0 ][ "centres" ], [ [ -.1, .1, .1 ] ] )
+
+
+def test_a_picture_each_time_the_view_is_at_rest( tmp_path, browser, serve, answers ):
+    with sviz.View( tmp_path ) as view:
+        view.scene( "S" ).cloud( "c" ).set( np.eye( 3 ), radius = .5 )
+    browser.open( f"{ serve( tmp_path ) }?blender={ answers[ 0 ] }" ); browser.until( "document.querySelector( '.sviz-scene' )?.dataset.settled === 'true'" )
+    browser.js( "document.querySelector( '.sviz-title' ).click()" ); browser.until( f"!!{ ASK }" )
+    browser.js( "[ ...document.querySelectorAll( '.sviz-row' ) ].find( e => e.textContent === 'made again at rest' ).querySelector( 'input' ).click()" ); browser.until( f"{ OVER } === 1 && document.body.innerText.includes( '128 samples, ' )" )
+    for turn in range( 4 ):                                                # while it turns, none is asked
+        browser.js( "document.querySelector( '.sviz-scene canvas' ).dispatchEvent( new KeyboardEvent( 'keydown', { key: 'ArrowLeft' } ) )" ); time.sleep( .1 )
+    assert browser.js( OVER ) == 0 and len( Told.asked ) == 2
+    browser.until( f"{ OVER } === 1 && document.body.innerText.includes( '128 samples, ' )" ); assert len( Told.asked ) == 4 and len( Told.scenes ) == 1
+
+
+def test_errand_is_found_above_a_view_in_a_frame( tmp_path, browser, serve, monkeypatch ):
+    """it answers in the directory that was opened, not in that of the view"""
+    with sviz.View( tmp_path / "some/run.view" ) as view:
+        view.scene( "S" ).cloud( "c" ).set( np.eye( 3 ), radius = .5 )
+    ( tmp_path / ".errand" ).mkdir(); ( tmp_path / ".errand/machines" ).write_text( json.dumps( [ { "here": True, "id": "a", "name": "here" } ] ) ); asked = []
+    def do_POST( self ):
+        body = self.rfile.read( int( self.headers[ "Content-Length" ] ) ); asked.append( self.path )
+        said = { "/.errand/srv": ( authorized, b'{"url":".errand/srv/a/b/"}' if authorized == 200 else b'{"error":"not authorized","html":"<p>to set up</p>"}' ), "/.errand/srv/a/b/scene": ( 200, b'{"scene":"s"}' ), "/.errand/srv/a/b/picture/s": ( 200, png( 4, 4, ( 255, 0, 255 ) ) ) }[ self.path ]
+        self.send_response( said[ 0 ] ); self.end_headers(); self.wfile.write( said[ 1 ] )
+    monkeypatch.setattr( of_tests.Counted, "do_POST", do_POST, raising = False )
+    for authorized in ( 403, 200 ):
+        browser.open( serve( tmp_path ) + "some/run.view/index.html" ); browser.until( "document.querySelector( '.sviz-scene' )?.dataset.settled === 'true'" )
+        browser.js( "document.querySelector( '.sviz-title' ).click()" ); browser.until( "[ ...document.querySelectorAll( 'summary' ) ].some( e => e.textContent === 'Blender' )" )
+        browser.js( "[ ...document.querySelectorAll( 'summary' ) ].find( e => e.textContent === 'Blender' ).click()" ); browser.until( f"!!{ ASK }" ); browser.js( f"{ ASK }.click()" )
+        browser.until( f"{ OVER } === 1" if authorized == 200 else "document.querySelector( '.sviz-asked' ).textContent === 'to set up'" )
+        assert browser.js( "( ( p, a ) => a.bottom <= p.bottom + 1 )( document.querySelector( '.sviz-panel' ).getBoundingClientRect(), document.querySelector( '.sviz-asked' ).getBoundingClientRect() )" )      # what is said is seen
+    assert asked[ 0 ] == "/.errand/srv" and "/.errand/srv/a/b/scene" in asked; browser.said()
 
 
 def test_without_errand_the_page_says_how( tmp_path, browser, serve ):
