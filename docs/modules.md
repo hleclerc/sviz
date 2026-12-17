@@ -7,7 +7,7 @@ A module is one JavaScript file, complete in itself: it imports nothing. `core` 
 | `core` | 45 kB | always |
 | `desk` | 17 kB | the view has its own page: tiles, floating windows |
 | `export` | 14 kB | a panel is opened: PNG, GIF, WebM |
-| `chart` | 47 kB | a chart appears: curves, measures, maps of values |
+| `chart` | 60 kB | a chart appears: curves, measures, bars, maps of values |
 | `scene` | 126 kB | a scene appears: points, images, faces, cells, volumes |
 | `blender` | 9 kB | the panel of a scene in 3D is opened, in a page served by this machine: pictures by Blender |
 | `math` | 650 kB | a `\( … \)` appears in a text; KaTeX, its style and its fonts |

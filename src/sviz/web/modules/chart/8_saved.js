@@ -14,6 +14,7 @@ function savedOf(root, p, { name, series, xlabel, ylabel, light, film }) {
   if (name) write(name, { fill: "var(--sviz-strong)", "font-weight": "bold" });
   series.forEach((s, k) => {
     if (s.map) svg("rect", { x, y: 10, width: 16, height: 9, rx: 2, fill: gradient(out, `sviz-key-${k}`, s.look.map) }, out);
+    else if (s.bars) svg("rect", { x: x + 1, y: 9, width: 11, height: 11, rx: 2, fill: s.color, ...(s.dash ? { "fill-opacity": .5 } : {}) }, out);
     else if (s.item.kind === "points") svg("circle", { cx: x + 7, cy: 15, r: 4.5, fill: s.color }, out);
     else svg("path", { d: `M${x} 15h14`, stroke: s.color, "stroke-width": 3, ...(s.dash ? { "stroke-dasharray": "5 3" } : {}) }, out);
     x += 20; write(s.item.name);

@@ -11,10 +11,11 @@
         gap.add( p, 0.9 ** p )                          # one more sample: the open page gets it
         balls.set( positions, radius = radii, at = p )  # what is seen from this instant on
 
-Three levels: the view ( the directory ), its windows ( `Chart`, `Scene` ), their items ( `Line`, `Points`, `HeatMap`; `Cloud`, `Image`, `Edges`, `Faces`,
+Three levels: the view ( the directory ), its windows ( `Chart`, `Scene` ), their items ( `Line`, `Points`, `Bars`, `HeatMap`; `Cloud`, `Image`, `Edges`, `Faces`,
 `Cells`, `Volume` ). Each call gives back what it made. Two verbs for the data: `add` makes it longer, `set` replaces it, from the instant
 `at` on when there is one.
 """
+from .Bars    import Bars
 from .Cells   import Cells
 from .Chart   import Chart
 from .Cloud   import Cloud
@@ -34,4 +35,4 @@ from .Volume  import Volume
 from .Window  import Window
 from .vtk     import write_vtk
 
-__all__ = [ "Cells", "Chart", "Cloud", "Edges", "Faces", "HeatMap", "Image", "Item", "Line", "Module", "Points", "Record", "Samples", "Scene", "Shape", "View", "Volume", "Window", "modules", "show", "write_vtk" ]
+__all__ = [ "Bars", "Cells", "Chart", "Cloud", "Edges", "Faces", "HeatMap", "Image", "Item", "Line", "Module", "Points", "Record", "Samples", "Scene", "Shape", "View", "Volume", "Window", "modules", "show", "write_vtk" ]

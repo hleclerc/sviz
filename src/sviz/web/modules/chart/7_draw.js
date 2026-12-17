@@ -20,7 +20,7 @@ function axes(p, root) {
     const x = X(i); if (i % p.every[0] || x < L || x > W - R) return;
     if (p.slanted) svg("text", { x: x + 4, y: down + 14, "text-anchor": "end", transform: `rotate(-40 ${x + 4} ${down + 14})` }, root, within(t, 130)); else svg("text", { x, y: down + 17, "text-anchor": "middle" }, root, t);
   });
-  const ticks = e.xl ? decades(e.x0, e.x1, W / 80) : even(e.x0, e.x1, Math.min(10, W / 90)).filter(v => !e.xranks || Number.isInteger(v));
+  const ticks = middles(e, W) || (e.xl ? decades(e.x0, e.x1, W / 80) : even(e.x0, e.x1, Math.min(10, W / 90)).filter(v => !e.xranks || Number.isInteger(v)));
   labels(ticks).forEach((t, i) => { const x = X(ticks[i]); svg("line", { x1: x, x2: x, y1: down, y2: down + 4, stroke: dim }, root); svg("text", { x, y: down + 17, "text-anchor": "middle" }, root, t); });
 }
 
@@ -49,7 +49,7 @@ function drawMap(p, m, root) {
     if (!m.s.picture || m.s.picture.key !== key || m.s.picture.d !== d) m.s.picture = { key, d, url: raster(d, scale, ex, ey, f => (PX(f) - L) * k, f => (PY(f) - T) * k, Math.round(w * k), Math.round(h * k)).toDataURL() };
     return svg("image", { x: L, y: T, width: w, height: h, preserveAspectRatio: "none", href: m.s.picture.url }, inner);
   }
-  const apart = (d.xnames || d.ynames) && w / xs.length > 14 && h / ys.length > 14 ? 1 : 0;      // cells that have a name stand apart
+  const apart = (d.x.names || d.y.names) && w / xs.length > 14 && h / ys.length > 14 ? 1 : 0;      // cells that have a name stand apart
   for (const [i, x0, x1] of xs) for (const [j, y0, y1] of ys) {
     const v = d.v.a[i * d.ny + j], c = colourAt(scale, v); if (!c) continue;
     svg("rect", { x: +(x0 + apart).toFixed(2), y: +(y0 + apart).toFixed(2), width: +(x1 - x0 - 2 * apart).toFixed(2), height: +(y1 - y0 - 2 * apart).toFixed(2), fill: rgb(c), ...(apart ? { rx: 2 } : { "shape-rendering": "crispEdges" }) }, inner);

@@ -13,7 +13,7 @@ class Samples( Item ):
     def add( self, x, y, err = None, low = None, high = None ):
         """one more sample, or several when `x` and `y` are arrays"""
         if is_scalar( x ) and is_scalar( y ):
-            low, high = _bounds( array( "d", [ float( y ) ] ), err, low, high )
+            low, high = bounds( array( "d", [ float( y ) ] ), err, low, high )
             return self._add( [ number( v ) for v in ( x, y, *( low or () ), *( high or () ) ) ] )
         self._add( self._columns( x, y, err, low, high ) )
 
@@ -23,7 +23,7 @@ class Samples( Item ):
 
     def _columns( self, x, y, err, low, high ):
         x, y = column( x ), column( y )
-        low, high = _bounds( y, err, low, high )
+        low, high = bounds( y, err, low, high )
         columns = { "x": x, "y": y, **( { } if low is None else { "low": low, "high": high } ) }
         if len( { len( c ) for c in columns.values() } ) > 1:
             raise ValueError( "as many values in each are expected, not " + ", ".join( f"{ len( c ) } in { n }" for n, c in columns.items() ) )
@@ -40,7 +40,7 @@ class Points( Samples ):
     kind = "points"
 
 
-def _bounds( y: array, err, low, high ):
+def bounds( y: array, err, low, high ):
     """the two bounds as columns, or ( None, None ) when there is no error"""
     if err is not None:
         if low is not None or high is not None:

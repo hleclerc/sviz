@@ -31,6 +31,8 @@ little endian, written before the line that names them. `null` is a value that i
 For `heatmap`, `set` is `values` [ nx, ny ], the last direction the fastest, and for each axis nothing ( 0, 1, 2… ), `x` ( nx middles, or nx + 1 edges ) or `xnames`; `range`, the extreme values,
 and `least`, the smallest positive one when the lowest is not. `add` has the next columns, with their `x` or `xnames`.
 
+For `bars`, `set` and `add` are `values` [ n ], `low` and `high` when there is an error, and nothing, `x` or `xnames`, as for a map; `"stacked":true` is an option of their window.
+
 A program that is killed writes no `end`. The page then says for how long the journal has been silent, from the dates the server gives.
 
 A window may say `"items":[2,5]`: items of other windows, seen there too; and `"away":true`: it waits on the shelf. An item may say `"hidden":true`: the panel of its window shows it. Items of the same

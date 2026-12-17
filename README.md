@@ -30,9 +30,10 @@ back what it made.
 | | |
 |---|---|
 | `View( path, title )` | closes by itself at the end of the program, or of a `with` |
-| `view.chart( title, log, xlog, xlabel, ylabel, height, x_is_instant )` | a window of curves, measures and maps of values |
+| `view.chart( title, log, xlog, xlabel, ylabel, stacked, height, x_is_instant )` | a window of curves, measures, bars and maps of values |
 | `chart.line( name )` | samples joined by a line; their errors are a band |
 | `chart.points( name )` | samples one by one; their errors are bars |
+| `chart.bars( name, numbers )` | bars from 0, by name, by number, or by interval: a histogram; several stand side by side, or are `stacked` |
 | `chart.heatmap( name, map, log, between, numbers )` | values over the two axes, as colours; under the curves |
 | `view.scene( title, cut, camera, show, axes, … )` | a window in 2D or in 3D: what is put in it says which |
 | `scene.cloud( name, color, field, density )` | points, discs, ellipses or balls |
@@ -54,6 +55,16 @@ balls.set( positions, radius = radii, fields = { "t": temperatures }, at = step 
 
 An instant may have several axes: `View( …, instant = ( "mass", "step" ) )`, then `at = ( 0.1, 30 )`, or `at = { "mass": 0.1 }` for what does not depend
 on the step. A slider each, the last one running fastest.
+
+**Bars** are placed by names, by numbers, or by edges, as `numpy.histogram` gives them. The same name is the same place for all the bars of a chart; curves are drawn over them:
+
+```python
+times = view.chart( "Time", ylabel = "seconds" )
+times.bars( "read"  ).set( [ 1.2, 0.8 ], [ "direct", "multigrid" ] )
+times.bars( "solve" ).set( [ 12.4, 3.1 ], [ "direct", "multigrid" ], err = [ 1, 0.4 ] )     # then .add( 6.2, "gradient" ): one more bar
+
+view.chart( "Residuals" ).bars( "count" ).set( *numpy.histogram( residuals, 60 ) )
+```
 
 **A map of values** says where its cells are by their middles, their edges ( one more ), or names, and may grow a column at a time:
 
@@ -92,7 +103,7 @@ At the top right of the page, what is common to the windows: which ones are seen
 the fingers to the windows or to the page ( in each window, when they are in a text ).
 
 - **In a scene**, a drag turns ( in 2D: moves ); with Shift or the right button, it moves; a double click shows the whole. A pinch or Ctrl + wheel gets closer; with the switch on, the wheel moves.
-- **In a chart**, a drag sideways zooms ( over a map, a drag takes a part of both axes ), a double click shows the whole. A pinch or Ctrl + wheel zooms; with the switch on, the wheel moves.
+- **In a chart**, a drag sideways zooms ( over a map, a drag takes a part of both axes ), a double click shows the whole. The pointer over the bars of a place says them all, and their sum when they are stacked. A pinch or Ctrl + wheel zooms; with the switch on, the wheel moves.
 
 - **The windows move** by their title. The others take the room at once, as they will be, and a frame shows the place to come; Escape puts it back. Onto the middle of another one, in its place; near an edge, half of it; nearer still, beside its whole row or column; at the edge of the page, the whole height or width.
   The gap between two of them sets their sizes. From the panel, a window is made large, floats, is put away, or is duplicated ( another point of view, another field ). The browser keeps all this; `View( layout = [ [ "Balls", "Object" ], "Loss" ] )` says the start, `layout = False` a plain grid.
