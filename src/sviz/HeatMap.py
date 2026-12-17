@@ -9,7 +9,7 @@ from .Picture import MAPS
 class HeatMap( Item ):
     """Values over two axes, as colours: an error for every pair of parameters, a histogram at every pass, a matrix. Under the curves of its chart.
 
-    map       the colours: "grey", "viridis", "inferno", or "coolwarm", whose middle is 0 unless `between` says otherwise
+    map       the colours: "grey", "viridis", "inferno", "coolwarm", whose middle is 0 unless `between` says otherwise, or "cyclic", the same at both ends: for angles
     log       the colours follow the logarithm of the values; those that are not positive are left out
     between   ( a, b ), the values of the two ends of the colours; by default the extreme ones, of all the instants
     numbers   each value is written in its cell, where there is room

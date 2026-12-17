@@ -81,6 +81,8 @@ counts.add( histogram, 0, edges )                                               
 **Seeing inside.** `cut = True` takes a corner away; `entire = True` takes whole balls and cells, instead of going through them; `occlusion = True` lights the scene from everywhere, so that
 hollows are dark. All three are in the panel too, and need nothing but the page.
 
+**Colours by a value.** `field` says which value colours an item; `view.scene( map = "cyclic", between = ( 0, 60 ) )` says the colours and their two ends. `cyclic` ends where it starts: for angles and phases.
+
 **Graduated axes.** `axes = True`, or their names, `axes = ( "x ( mm )", "t ( s )", "energy" )`: a grid behind the scene and graduations along the outline of its box; in 2D, along the borders of the window.
 
 **Pictures by Blender.** In the panel of a scene in 3D, when the page is served by this machine: the same view, with the light computed ( Cycles ). errand starts Blender, once you authorized it, here or on another

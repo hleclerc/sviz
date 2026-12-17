@@ -3,14 +3,14 @@ from __future__ import annotations
 from . import arrays
 from .Item import Item
 
-MAPS = ( "grey", "viridis", "inferno", "coolwarm" )
+MAPS = ( "grey", "viridis", "inferno", "coolwarm", "cyclic" )
 
 
 class Picture( Item ):
     """Values on a regular grid.
 
     corners   ( the lowest, the highest ) of the box the grid fills; by default one unit per value, from 0
-    map       the colours: "grey", "viridis", "inferno", or "coolwarm", whose middle is 0 unless `between` says otherwise
+    map       the colours: "grey", "viridis", "inferno", "coolwarm", whose middle is 0 unless `between` says otherwise, or "cyclic", the same at both ends: for angles
     between   ( a, b ), the values of the two ends of the colours; by default those found in the data
     framed, shown   see `Shape`
     """

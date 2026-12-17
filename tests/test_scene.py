@@ -198,6 +198,19 @@ def test_values_and_names( tmp_path, browser, serve ):
     assert apart( colour( 0, 0 ), [ 0x33, 0x8c, 0xed ] ) < 3                   # its own colour
 
 
+def test_the_colours_of_a_field_are_said( tmp_path, browser, serve ):
+    with pytest.raises( ValueError, match = "map" ):
+        sviz.View( tmp_path / "wrong" ).scene( map = "jet" )
+    with sviz.View( tmp_path ) as view:             # angles: the two ends are the same colour, though only 0 and 45 are there
+        s = view.scene( map = "cyclic", between = ( 0, 60 ) )
+        s.faces( field = "angle" ).set( [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 1 ], [ 2, 0 ], [ 3, 0 ], [ 3, 1 ], [ 2, 1 ], [ 4, 0 ], [ 5, 0 ], [ 5, 1 ], [ 4, 1 ] ],
+                                        [ [ 0, 1, 2, 3 ], [ 4, 5, 6, 7 ], [ 8, 9, 10, 11 ] ], fields = { "angle": [ 0., 60., 30. ] } )
+    shown( browser, serve( tmp_path ) )
+    x0, y0, W, H = browser.js( PLACE + "( 0 )" ); scale = min( W / 5, H / 1 ) * .96
+    colour = lambda x: browser.js( f"{ PIXEL }( 0, { W / 2 + ( x - 2.5 ) * scale }, { H / 2 } )" )
+    assert apart( colour( .5 ), colour( 2.5 ) ) < 3 and apart( colour( .5 ), colour( 4.5 ) ) > 60
+
+
 def test_two_axes( tmp_path, browser, serve ):
     with sviz.View( tmp_path, instant = ( "mass", "step" ) ) as view:
         c = view.scene().cloud( "c", color = "#fff" )

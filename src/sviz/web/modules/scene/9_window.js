@@ -30,8 +30,8 @@ export function open(w) {
   canvas.tabIndex = 0; canvas.setAttribute("role", "img"); canvas.setAttribute("aria-label", w.name || "scene"); canvas.title = "";
 
   const s = {
-    options, things: [], look: { size: 1, dot: 3, least: 1.25, opacity: options.opacity ?? 1, hidden: "ghost", relief: true, contact: true, occlusion: !!options.occlusion, byDepth: !!options.by_depth, show: options.show || "spheres", map: "", source: options.source || null, top: 0, lines: true, rims: !!options.rims, box: true, axes: !!options.axes },
-    field: null, scale: "here", typed: [0, 1], range: null, ramp: "onDark", top: {}, phase: 0, settled: false, background: [0, 0, 0, 1], dark: true, ratio: 1,
+    options, things: [], look: { size: 1, dot: 3, least: 1.25, opacity: options.opacity ?? 1, hidden: "ghost", relief: true, contact: true, occlusion: !!options.occlusion, byDepth: !!options.by_depth, show: options.show || "spheres", map: options.map || "", source: options.source || null, top: 0, lines: true, rims: !!options.rims, box: true, axes: !!options.axes },
+    field: null, scale: options.between ? "typed" : "here", typed: [...(options.between || [0, 1])], range: null, ramp: "onDark", top: {}, phase: 0, settled: false, background: [0, 0, 0, 1], dark: true, ratio: 1,
     get camera() { return rig.camera; }, cut, get box() { return rig.box; }, get flat() { return rig.dims < 3; },
     maps: new Map(), mapOf: t => s.maps.get(t.item.id) || t.item.options.map || "grey",
     rangeOf(t) { const r = t.item.options.between || (s.scale === "ever" ? everOf(t.item) : t.made.range) || [0, 1]; return !t.item.options.between && s.mapOf(t) === "coolwarm" ? even(r) : r[1] > r[0] ? r : [r[0], r[0] + 1]; },
@@ -274,7 +274,7 @@ export function open(w) {
 
   // ── what is set: first what is shown, then how
   let asked = false;                         // whether Blender was: only a page of this machine may reach it
-  const has = f => things.some(f), MAPS = ["viridis", "inferno", "coolwarm", "grey"].map(m => [m, m]);
+  const has = f => things.some(f), MAPS = ["viridis", "inferno", "coolwarm", "cyclic", "grey"].map(m => [m, m]);
   function colours(kit) {
     const clouds = has(t => t.item.kind === "cloud" && t.item.options.density !== undefined), volume = has(t => t.item.kind === "volume"), images = things.filter(t => t.item.kind === "image" && !s.things.some(o => o.item === t.item && o.made.rgb));
     if (clouds || volume && !s.flat) kit.choice([clouds && ["spheres", words.spheres], ["cut", s.flat ? words.sum : words.onCut], !s.flat && ["through", words.through]].filter(Boolean), s.look.show, v => { s.look.show = v; if (v === "cut" && !s.flat) cut.on = true; update(); rig.refresh(); });
@@ -323,7 +323,7 @@ export function open(w) {
       things.push({ item, grid, css, hidden: !!item.options.hidden, shown: null }); w.panel.fill();
     },
     draw, picture, settled: () => s.settled, solids: cameraOnly => solidsOf(s, cameraOnly),
-    twin() { const { camera: c } = rig, { camera, items, uncut, ...more } = w.options; return { ...more, axes: s.look.axes && (options.axes || true), opacity: s.look.opacity, occlusion: s.look.occlusion, entire: cut.entire, by_depth: s.look.byDepth, rims: s.look.rims, camera: s.flat ? undefined : { toward: c.front, up: c.up, parallel: c.parallel }, cut: cut.on && (cut.moved ? cut.at.slice() : true), octant: cut.side.map(v => v > 0 ? "+" : "-").join(""), show: s.look.show, source: s.look.source, field: s.field || "" }; },
+    twin() { const { camera: c } = rig, { camera, items, uncut, ...more } = w.options; return { ...more, axes: s.look.axes && (options.axes || true), opacity: s.look.opacity, occlusion: s.look.occlusion, entire: cut.entire, by_depth: s.look.byDepth, rims: s.look.rims, map: s.look.map || undefined, between: s.scale === "typed" ? [...s.typed] : undefined, camera: s.flat ? undefined : { toward: c.front, up: c.up, parallel: c.parallel }, cut: cut.on && (cut.moved ? cut.at.slice() : true), octant: cut.side.map(v => v > 0 ? "+" : "-").join(""), show: s.look.show, source: s.look.source, field: s.field || "" }; },
     close() { if (s.grid) s.grid.free(); scenes.delete(s); rig.scenes.delete(me); pop.toggle(false); },
   };
 }

@@ -5,6 +5,7 @@ from .Cloud import Cloud
 from .Edges import Edges
 from .Faces import Faces
 from .Image import Image
+from .Picture import MAPS
 from .Volume import Volume
 from .Window import Window
 
@@ -30,6 +31,8 @@ class Scene( Window ):
     rims     the outline of each ball, over these sums
     opacity  what the opacities of the faces and of the cells are multiplied by when the page opens
     by_depth 3D: the points are coloured by how far they are, warm in front and cool behind, which is how a lone cloud is read
+    map      the colours of the values the elements carry ( their `field` ), one of those of `Picture`; by default the page chooses
+    between  ( a, b ), the values of the two ends of these colours when the page opens; by default those seen
     smooth   between two instants played one after the other, the points go from one place to the next ( when there are as many )
     background   a color of CSS
     axes     graduated axes: along the box of the scene in 3D, along the borders of the window in 2D. True, or their names
@@ -38,9 +41,11 @@ class Scene( Window ):
     kind = "scene"
 
     def __init__( self, view, title = "", *, items = (), camera = None, cut = None, octant = "+++", show = "spheres", source = None, top = None,
-                  rims = False, opacity = 1.0, by_depth = False, entire = False, occlusion = False, smooth = False, axes = False, background = None, height = None, **of_window ):
+                  rims = False, opacity = 1.0, by_depth = False, entire = False, occlusion = False, map = None, between = None, smooth = False, axes = False, background = None, height = None, **of_window ):
         if show not in SHOWN or source not in ( None, *SOURCES ):
             raise ValueError( f"show: one of { SHOWN }; source: one of { SOURCES }" )
+        if map is not None and map not in MAPS:
+            raise ValueError( f"map: one of { MAPS } is expected, not { map!r}" )
         if len( octant ) != 3 or set( octant ) - set( "+-" ):
             raise ValueError( f'octant: three signs are expected, like "+-+", not { octant!r}' )
         if isinstance( camera, Scene ):
@@ -53,7 +58,7 @@ class Scene( Window ):
         super().__init__( view, title, items = [ i.id for i in items ] or None, camera = camera,
             cut = cut if cut is None or isinstance( cut, bool ) else [ float( c ) for c in cut ], octant = None if octant == "+++" else octant, uncut = cut is False and isinstance( camera, int ),
             show = None if show == "spheres" else show, source = source, top = None if top is None else float( top ), smooth = smooth,
-            rims = rims, opacity = None if opacity == 1 else float( opacity ), by_depth = by_depth, entire = entire, occlusion = occlusion, axes = axes if isinstance( axes, bool ) else [ str( a ) for a in axes ], background = background, height = height, **of_window )
+            rims = rims, opacity = None if opacity == 1 else float( opacity ), by_depth = by_depth, entire = entire, occlusion = occlusion, map = map, between = None if between is None else [ float( v ) for v in between ], axes = axes if isinstance( axes, bool ) else [ str( a ) for a in axes ], background = background, height = height, **of_window )
 
     def show( self, item ):
         """an item of another scene of the view, seen here too from now on"""
