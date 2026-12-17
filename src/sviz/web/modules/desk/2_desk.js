@@ -123,5 +123,5 @@ export function start(view, { layout } = {}) {
     },
   };
   for (const f of [...view.frames.values()]) if (f.box) view.desk.come(f);
-  let width = 0; new ResizeObserver(() => { const w = desk.clientWidth; if (!chosen && width && (w < 700) !== (width < 700)) { width = w; arrange(); } else { width = w; draw(); } }).observe(desk);
+  let width = 0; const resized = () => { const w = desk.clientWidth; if (!chosen && width && (w < 700) !== (width < 700)) { width = w; arrange(); } else { width = w; draw(); } }; new ResizeObserver(() => requestAnimationFrame(resized)).observe(desk);      // ( what it draws changes sizes that others observe )
 }

@@ -9,7 +9,7 @@ from pathlib import Path
 
 class Module:
     """One JavaScript file, complete in itself ( it imports nothing ), which draws the windows of some `kinds`. Its source may be cut
-    in several files, put one after the other: `path` is then their directory, and their names give the order.
+    in several files, put one after the other: `path` is then their directory, whose names give the order, or a list of files and directories.
 
     Its name in a view holds the beginning of its fingerprint, so that two versions live side by side, and the page gives the whole
     fingerprint to the browser, which refuses any other content, wherever it comes from.
@@ -17,8 +17,9 @@ class Module:
     `brings`: the modules that it may load, put in a view with it."""
 
     def __init__( self, name: str, path, kinds = (), brings = () ):
-        self.name, self.path, self.kinds, self.brings = name, Path( path ), tuple( kinds ), tuple( brings )
-        self.code      = b"\n".join( f.read_bytes() for f in sorted( self.path.glob( "*.js" ) ) ) if self.path.is_dir() else self.path.read_bytes()
+        self.name, self.kinds, self.brings = name, tuple( kinds ), tuple( brings )
+        self.paths     = [ Path( p ) for p in ( path if isinstance( path, ( list, tuple ) ) else [ path ] ) ]
+        self.code      = b"\n".join( f.read_bytes() for p in self.paths for f in ( sorted( p.glob( "*.js" ) ) if p.is_dir() else [ p ] ) )
         digest         = hashlib.sha256( self.code ).digest()
         self.file      = f"{ name }-{ digest.hex()[ :12 ] }.js"
         self.integrity = "sha256-" + base64.b64encode( digest ).decode()
@@ -56,11 +57,12 @@ class Modules( dict ):
 
 
 WEB     = Path( __file__ ).resolve().parent / "web"
+COLOURS = WEB / "modules/colours.js"          # in each module that draws values as colours
 modules = Modules()
 modules.add( "core" , WEB / "modules/core"    )
 modules.add( "math" , WEB / "modules/math.js" )
 modules.add( "desk" , WEB / "modules/desk" )
 modules.add( "export", WEB / "modules/export.js" )
-modules.add( "chart", WEB / "modules/chart.js", kinds = [ "chart" ] )
+modules.add( "chart", [ COLOURS, WEB / "modules/chart" ], kinds = [ "chart" ] )
 modules.add( "blender", WEB / "modules/blender.js" )
-modules.add( "scene", WEB / "modules/scene"   , kinds = [ "scene" ], brings = [ "blender" ] )
+modules.add( "scene", [ COLOURS, WEB / "modules/scene" ], kinds = [ "scene" ], brings = [ "blender" ] )

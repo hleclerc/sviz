@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+from .HeatMap import HeatMap
 from .Samples import Line, Points
 from .Window import Window
 
 
 class Chart( Window ):
-    """Curves and measures over the same two axes.
+    """Curves, measures and maps of values over the same two axes.
 
     log, xlog       the scale one starts with, for y and for x ( the page has a button for y )
     xlabel, ylabel  what the axes are; `\\( … \\)` is a formula there, as in every title and name
@@ -23,3 +24,6 @@ class Chart( Window ):
 
     def points( self, name = "", *, color = None ) -> Points:
         return Points( self, name, color = color )
+
+    def heatmap( self, name = "", *, map = "viridis", log = False, between = None, numbers = False ) -> HeatMap:
+        return HeatMap( self, name, map = map, log = log, between = between, numbers = numbers )

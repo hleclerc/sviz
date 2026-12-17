@@ -28,6 +28,9 @@ For `line` and `points`, `add` is one sample `[ x, y ]` or `[ x, y, low, high ]`
 `{"x":…,"y":…,"low":…,"high":…}`. A column is a list, or `{"file":"data/000001.bin","type":"f8","shape":[1000]}`: numbers one after the other,
 little endian, written before the line that names them. `null` is a value that is not finite.
 
+For `heatmap`, `set` is `values` [ nx, ny ], the last direction the fastest, and for each axis nothing ( 0, 1, 2… ), `x` ( nx middles, or nx + 1 edges ) or `xnames`; `range`, the extreme values,
+and `least`, the smallest positive one when the lowest is not. `add` has the next columns, with their `x` or `xnames`.
+
 A program that is killed writes no `end`. The page then says for how long the journal has been silent, from the dates the server gives.
 
 A window may say `"items":[2,5]`: items of other windows, seen there too; and `"away":true`: it waits on the shelf. An item may say `"hidden":true`: the panel of its window shows it. Items of the same

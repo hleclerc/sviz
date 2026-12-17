@@ -30,9 +30,10 @@ back what it made.
 | | |
 |---|---|
 | `View( path, title )` | closes by itself at the end of the program, or of a `with` |
-| `view.chart( title, log, xlog, xlabel, ylabel, height, x_is_instant )` | a window of curves and measures |
+| `view.chart( title, log, xlog, xlabel, ylabel, height, x_is_instant )` | a window of curves, measures and maps of values |
 | `chart.line( name )` | samples joined by a line; their errors are a band |
 | `chart.points( name )` | samples one by one; their errors are bars |
+| `chart.heatmap( name, map, log, between, numbers )` | values over the two axes, as colours; under the curves |
 | `view.scene( title, cut, camera, show, … )` | a window in 2D or in 3D: what is put in it says which |
 | `scene.cloud( name, color, field, density )` | points, discs, ellipses or balls |
 | `scene.image( name, corners, map, between )` | values on a grid of the plane, or of a slice of the space; a photograph |
@@ -53,6 +54,16 @@ balls.set( positions, radius = radii, fields = { "t": temperatures }, at = step 
 
 An instant may have several axes: `View( …, instant = ( "mass", "step" ) )`, then `at = ( 0.1, 30 )`, or `at = { "mass": 0.1 }` for what does not depend
 on the step. A slider each, the last one running fastest.
+
+**A map of values** says where its cells are by their middles, their edges ( one more ), or names, and may grow a column at a time:
+
+```python
+errors = view.chart( "Error", xlabel = "method", ylabel = "case" ).heatmap( "error", map = "coolwarm", numbers = True )
+errors.set( values, [ "direct", "multigrid" ], [ "ring", "disc", "cloud" ] )            # values[ i, j ] at x[ i ], y[ j ]; names along y are read downwards
+
+counts = view.chart( "Residuals", xlabel = "pass" ).heatmap( "cells", log = True )       # log: that of the colours; that of the axes is said by the chart
+counts.add( histogram, 0, edges )                                                        # then counts.add( histogram, p )
+```
 
 **The same item in several windows**: `view.scene( "Whole", items = [ balls ], camera = scene )`, from the same point of view; the data is written once.
 
@@ -79,7 +90,7 @@ At the top right of the page, what is common to the windows: which ones are seen
 pinch and the fingers to the windows or to the page ( in each window, when they are in a text ).
 
 - **In a scene**, a drag turns ( in 2D: moves ); with Shift or the right button, it moves; a double click shows the whole. With the switch on, the wheel moves, a pinch or Ctrl + wheel gets closer.
-- **In a chart**, a drag sideways zooms, a double click shows the whole. With the switch on, a pinch or Ctrl + wheel zooms, the wheel moves.
+- **In a chart**, a drag sideways zooms ( over a map, a drag takes a part of both axes ), a double click shows the whole. With the switch on, a pinch or Ctrl + wheel zooms, the wheel moves.
 
 - **The windows move** by their title. The others take the room at once, as they will be, and a frame shows the place to come; Escape puts it back. Onto the middle of another one, in its place; near an edge, half of it; nearer still, beside its whole row or column; at the edge of the page, the whole height or width.
   The gap between two of them sets their sizes. From the panel, a window is made large, floats, is put away, or is duplicated ( another point of view, another field ). The browser keeps all this; `View( layout = [ [ "Balls", "Object" ], "Loss" ] )` says the start, `layout = False` a plain grid.

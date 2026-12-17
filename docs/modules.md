@@ -7,7 +7,7 @@ A module is one JavaScript file, complete in itself: it imports nothing. `core` 
 | `core` | 45 kB | always |
 | `desk` | 17 kB | the view has its own page: tiles, floating windows |
 | `export` | 14 kB | a panel is opened: PNG, GIF, WebM |
-| `chart` | 25 kB | a chart appears |
+| `chart` | 46 kB | a chart appears: curves, measures, maps of values |
 | `scene` | 116 kB | a scene appears: points, images, faces, cells, volumes |
 | `blender` | 9 kB | the panel of a scene in 3D is opened, in a page served by this machine: pictures by Blender |
 | `math` | 650 kB | a `\( … \)` appears in a text; KaTeX, its style and its fonts |
@@ -20,7 +20,8 @@ A **profile** loads modules from the start, with settings if need be: `View( pro
 
 A module may load another one by `view.load( name )`. It says so when it is added, `sviz.modules.add( …, brings = [ "blender" ] )`, so that the copy in a view holds both.
 
-The sources of `scene` and `desk` are cut in several files, put one after the other in the order of their names: `Module( path = a directory )`. Nothing else is done to them.
+The sources of `core`, `chart`, `scene` and `desk` are cut in several files, put one after the other in the order of their names: `Module( path = a directory )`, or a list of files and directories, as for the scales of
+colours that `chart` and `scene` both hold. Nothing else is done to them.
 
 All the scenes of a page are drawn by one WebGL context, then copied to their windows: a browser gives few of them. The same item in two windows is on the card once.
 
