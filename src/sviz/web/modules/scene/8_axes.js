@@ -5,7 +5,7 @@
 //
 // A layout is { grid: [ [ a, b ] ] segments of the world, key, marks: [ [ x0, y0, x1, y1 ] ], texts: [ { t, x, y, align, base, name } ] }, in pixels of the page
 
-const NEAR = 6, ROOMY = 40;                  // from the edge to its texts; what the axes need around the box
+const NEAR = 6, ROOMY = 40, BOLD = "600 12px -apple-system, system-ui, sans-serif";                  // from the edge to its texts; what the axes need around the box
 
 function axesOf(camera, box, names, w, h) { return camera.flat ? bordersOf(camera, names, w, h) : boxAxes(camera, box, names, w, h); }
 
@@ -41,15 +41,20 @@ function boxAxes(camera, box, names, w, h) {
     }
     if (at.some(p => !p)) return [];
     at.forEach((p, m) => { marks.push([p[0], p[1], p[0] + 4 * n[0], p[1] + 4 * n[1]]); put(said[m], p, NEAR); });
-    if (names[k]) put(names[k], [(edge.p[0] + edge.q[0]) / 2, (edge.p[1] + edge.q[1]) / 2], NEAR + 8 + Math.abs(n[0]) * Math.max(0, ...said.map(t => wide(t))) + Math.abs(n[1]) * 13, true);
+    if (names[k]) { put(names[k], [(edge.p[0] + edge.q[0]) / 2, (edge.p[1] + edge.q[1]) / 2], NEAR + 8 + Math.abs(n[0]) * Math.max(0, ...said.map(t => wide(t))) + Math.abs(n[1]) * 13, true); within(texts.at(-1), edge); }
     return all;
+  }
+  function within(name, { p, q }) {          // a name that would go out of the window: over the top of its edge, where there are no graduations
+    const long = wide(name.t, BOLD), left = { left: 0, center: long / 2, right: long }[name.align], fits = x => x >= 4 && x + long <= w - 4; if (fits(name.x - left)) return;
+    const [x, y] = p[1] < q[1] ? p : q; if (!(x >= 0 && x <= w && y >= 20 && y <= h)) return;
+    Object.assign(name, { x: Math.max(4, Math.min(w - 4 - long, x - long / 2)), y: y - 12, align: "left", base: "bottom" });
   }
 }
 
-// where two edges meet, the graduations of the first one are kept
+// where two texts meet, a name is kept rather than a graduation, then those of the first edge
 function apart(texts) {
-  const kept = [], box = ({ t, x, y, align, base }) => { const w = wide(t) + 8, l = align === "left" ? x : align === "right" ? x - w : x - w / 2, u = base === "top" ? y : base === "bottom" ? y - 13 : y - 6.5; return [l, u, l + w, u + 13]; };
-  return texts.filter(t => { const b = box(t); if (kept.some(k => b[0] < k[2] && k[0] < b[2] && b[1] < k[3] && k[1] < b[3])) return false; kept.push(b); return true; });
+  const kept = [], box = ({ t, x, y, align, base, name }) => { const w = (name ? wide(t, BOLD) : wide(t)) + 8, l = align === "left" ? x : align === "right" ? x - w : x - w / 2, u = base === "top" ? y : base === "bottom" ? y - 13 : y - 6.5; return [l, u, l + w, u + 13]; };
+  return [...texts.filter(t => t.name), ...texts.filter(t => !t.name)].filter(t => { const b = box(t); if (kept.some(k => b[0] < k[2] && k[0] < b[2] && b[1] < k[3] && k[1] < b[3])) return false; kept.push(b); return true; });
 }
 
 function bordersOf(camera, names, w, h) {

@@ -52,6 +52,18 @@ def test_the_graduations_are_out_of_the_box( tmp_path, browser, serve ):
             assert not inside( hull, x, y ) and -5 < x < 605 and -5 < y < 505
 
 
+def test_the_names_stay_in_the_window( tmp_path, browser, serve ):
+    """whatever the point of view, in a narrow window"""
+    with sviz.View( tmp_path ) as view:
+        view.scene().cloud().set( [ [ 0, 0, 0 ] ], radius = 1 )
+    opened( tmp_path, browser, serve, 1 ); module = next( ( tmp_path / "modules" ).glob( "scene-*.js" ) ).name; rng = np.random.default_rng( 0 )
+    for toward in rng.normal( size = ( 40, 3 ) ).tolist():
+        names = browser.js( f"""import( './modules/{ module }' ).then( m => {{ const {{ Box, Camera, axesOf }} = m.inside, box = new Box().add( [ -1, -1, -1 ], [ 1, 1, 1 ] ), c = new Camera( false, {{ toward: { toward } }} ); c.size = [ 300, 280 ]; c.room = 40; c.fit( box );
+            const to = document.createElement( 'canvas' ).getContext( '2d' ); to.font = '600 12px -apple-system, system-ui, sans-serif';
+            return axesOf( c, box, [ 'longueur ( mm )', 'temps ( s )', 'énergie' ], 300, 280 ).texts.filter( t => t.name ).map( t => {{ const w = to.measureText( t.t ).width, x = t.x - {{ left: 0, center: w / 2, right: w }}[ t.align ]; return [ x, x + w, t.y ]; }} ); }} )""" )
+        assert len( names ) >= 2 and all( x0 >= 0 and x1 <= 300 and 0 < y < 280 for x0, x1, y in names ), ( toward, names )
+
+
 def outline( points ):
     """the convex hull, counterclockwise"""
     points, turn = sorted( map( tuple, points ) ), lambda o, a, b: ( a[ 0 ] - o[ 0 ] ) * ( b[ 1 ] - o[ 1 ] ) - ( a[ 1 ] - o[ 1 ] ) * ( b[ 0 ] - o[ 0 ] )
