@@ -42,7 +42,7 @@ const CSS = `
 @media (min-width:914px) and (max-width:1362px){.sviz-grid>:last-child:nth-child(2n+3){grid-column:1/-1}}
 .sviz-window{box-sizing:border-box;min-width:0;display:flex;flex-direction:column;border:1px solid var(--sviz-line);border-radius:8px;background:var(--sviz-bg);color:var(--sviz-fg);
   font:13px/1.4 -apple-system,system-ui,sans-serif;position:relative}
-.sviz-window.large{position:fixed!important;inset:8px!important;z-index:60!important;width:auto!important;height:auto!important}
+.sviz-window.large{position:fixed!important;inset:calc(8px + var(--sviz-top,0px)) 8px 8px!important;z-index:60!important;width:auto!important;height:auto!important}
 .sviz-place{margin:1em 0}
 .sviz-head{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;padding:6px 8px 2px;min-height:24px;box-sizing:border-box;z-index:4}
 .sviz-place .sviz-window:not(.over) .sviz-head{padding-right:40px} .sviz-window.large:not(.over) .sviz-head{padding-right:72px} .sviz-icons{position:absolute;right:7px;top:6px;z-index:5;display:flex;gap:5px}

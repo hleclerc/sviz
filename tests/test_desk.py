@@ -133,7 +133,7 @@ def test_icons_and_panel( tmp_path, browser, serve ):
     four( tmp_path ); p = ready( browser, serve( tmp_path ) ); seen = "[ ...document.querySelectorAll( '.sviz-window' ) ].map( w => [ ...w.querySelectorAll( '.sviz-icon' ) ].map( b => getComputedStyle( b ).display === 'none' ? 0 : +getComputedStyle( b ).opacity ).join( '' ) )"
     browser.move( 600, 795 ); time.sleep( .4 ); assert browser.js( seen ) == [ "0" ] * 4 and browser.js( "+getComputedStyle( document.querySelector( '.sviz-top .sviz-nav' ) ).opacity" ) == 1                                        # only the titles
     browser.move( p[ "A" ][ 0 ] + 200, p[ "A" ][ 1 ] + 200 ); time.sleep( .4 ); assert browser.js( seen ) [ 1: ] == [ "0" ] * 3
-    browser.js( TOOL + "( 0, 'large' )" ); time.sleep( .3 ); assert browser.js( PLACES )[ "A" ][ 2 ] == 1184
+    browser.js( TOOL + "( 0, 'large' )" ); time.sleep( .3 ); large = browser.js( PLACES )[ "A" ]; band = browser.js( BOX % ".sviz-top" ); assert large[ 2 ] == 1184 and abs( large[ 1 ] - band[ 1 ] - band[ 3 ] - 8 ) < 1      # under the instants, which still move it
     browser.js( "window.dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Escape' } ) )" ); time.sleep( .3 ); assert browser.js( PLACES )[ "A" ] == p[ "A" ]
 
 

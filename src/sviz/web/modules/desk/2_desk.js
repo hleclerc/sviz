@@ -6,7 +6,7 @@ const WORDS = {
 };
 const CSS = `
 .sviz-grid.sviz-desk{display:block;position:relative;flex:1 0 auto} .sviz-desk>.sviz-window{position:absolute}
-.sviz-desk>.sviz-window.floating{box-shadow:0 6px 26px #0007;border-color:var(--sviz-edge)} .sviz-desk>.sviz-window.open{z-index:40!important}
+.sviz-desk>.sviz-window.floating{box-shadow:0 6px 26px #0007;border-color:var(--sviz-edge)} .sviz-desk>.sviz-window.open:not(.large){z-index:40!important}
 .sviz-grow{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;z-index:5;display:none} .sviz-window.floating:not(.large) .sviz-grow{display:block}
 .sviz-gap{position:absolute;z-index:2;border-radius:3px} .sviz-gap:hover{background:var(--sviz-accent);opacity:.5}
 .sviz-target{position:absolute;z-index:50;pointer-events:none;background:color-mix(in srgb,var(--sviz-accent) 22%,transparent);border:2px solid var(--sviz-accent);border-radius:8px;box-sizing:border-box;display:none}

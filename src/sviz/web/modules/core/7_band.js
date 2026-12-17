@@ -8,7 +8,8 @@ class Band {                                 // at the top of the page; it holds
     this.all = icon("all", words.page, () => { this.saved.toggle(false); this.panel.toggle(); }); this.number = element("span", "", this.all); this.nav = icon("nav", "", () => view.navigate(!view.navigates));
     this.module = { picture: async o => (await view.load("export")).page(view, o), settled: () => [...view.frames.values()].every(f => !shown(f) || !f.module || !f.module.settled || f.module.settled()) };
     this.panel.section("", kit => { if (view.desk) view.desk.list(kit); const b = kit.button(words.whole, () => { this.panel.toggle(false); this.saved.toggle(true); }); b.dataset.tool = "save"; }); this.saved = saves(this, words.whole, true);
-    const still = () => { icons.classList.toggle("still", this.still = window.self === window.top && document.documentElement.scrollHeight <= innerHeight + 1); }; new ResizeObserver(still).observe(page); addEventListener("resize", still); still();
+    const still = () => { icons.classList.toggle("still", this.still = window.self === window.top && document.documentElement.scrollHeight <= innerHeight + 1); }; new ResizeObserver(still).observe(page); new ResizeObserver(() => page.style.setProperty("--sviz-top", box.offsetHeight ? box.offsetHeight + 8 + "px" : "0px")).observe(box);      // ( a window that takes all the page leaves the instants )
+    addEventListener("resize", still); still();
   }
   count(n) { this.number.textContent = n || ""; this.all.title = this.view.words.page + (n ? ` ( ${n} ${this.view.words.hidden} )` : ""); }
 }
