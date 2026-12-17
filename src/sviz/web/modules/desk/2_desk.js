@@ -35,17 +35,17 @@ export function start(view, { layout } = {}) {
     draw(); listed();
   }
   function keep() { chosen = { tree, floats, away, twins }; try { localStorage.setItem(place, JSON.stringify(chosen)); } catch { } draw(); listed(); }
-  const listed = () => { if (view.foot) view.foot.panel.fill(); };      // the list of the windows, if one sees it
+  const listed = () => { if (view.band) view.band.panel.fill(); };      // the list of the windows, if one sees it
 
   function draw() {
     for (const g of gaps) g.remove(); gaps = []; desk.style.minHeight = need(tree) + "px"; const W = desk.clientWidth, H = desk.clientHeight;
     tiles = places(held ? held.rest : tree, W, H, (n, i, unit, x, y, w, h) => { const g = element("div", "sviz-gap", desk); g.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;cursor:${n.across ? "col" : "row"}-resize`; gaps.push(g); resize(g, n, i, unit); }).filter(t => t.n.w !== undefined);
     rects = new Map(tiles.map(t => [t.n.w, t]));
     for (const [k, f] of known) {
-      const o = floats[k], r = held && held.k === k && { x: held.x, y: held.y, w: 260, h: 150 } || rects.get(k) || o && { x: Math.max(0, Math.min(o.x, W - 60)), y: Math.max(0, Math.min(o.y, H - 40)), w: Math.min(o.w, W), h: Math.min(o.h, H) }; f.box.style.display = r ? "" : "none"; f.box.classList.toggle("floating", !!o); f.box.classList.toggle("held", !!held && held.k === k);
+      const o = floats[k], r = held && held.k === k && { x: held.x, y: held.y, w: 260, h: 150 } || rects.get(k) || o && { x: Math.max(0, Math.min(o.x, W - 60)), y: Math.max(0, Math.min(o.y, H - 40)), w: Math.min(o.w, W), h: Math.min(o.h, H) }; f.box.style.display = r ? "" : "none"; f.box.classList.toggle("floating", !!o); f.box.classList.toggle("corner", !!r && r.y < 8 && r.x + r.w > W - 8); f.box.classList.toggle("held", !!held && held.k === k);
       if (r) Object.assign(f.box.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px", zIndex: o ? o.z : 1 });
     }
-    if (view.foot) view.foot.count(away.length);
+    if (view.band) view.band.count(away.length);
     view.redraw();
   }
   const resize = (g, n, i, unit) => view.drag(g, {       // ( the gap that is held is drawn again at each move: what follows the pointer is the page )

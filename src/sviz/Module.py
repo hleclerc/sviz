@@ -57,7 +57,7 @@ class Modules( dict ):
 
 WEB     = Path( __file__ ).resolve().parent / "web"
 modules = Modules()
-modules.add( "core" , WEB / "modules/core.js" )
+modules.add( "core" , WEB / "modules/core"    )
 modules.add( "math" , WEB / "modules/math.js" )
 modules.add( "desk" , WEB / "modules/desk" )
 modules.add( "export", WEB / "modules/export.js" )

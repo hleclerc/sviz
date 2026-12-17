@@ -75,8 +75,8 @@ every title, name and label.
 ## In the page
 
 Over a window, its title, then the names of its curves or its scales of colours. A click on the title opens the panel, where everything that can be set is; at its top, the choice of what the window shows.
-At the bottom right of the page, what is common to the windows: which ones are seen, the layout of the start and what is saved of the whole page; then the switch that gives the wheel, the pinch and the fingers
-to the windows or to the page ( in each window, when they are in a text ).
+At the top right of the page, what is common to the windows: which ones are seen, the layout of the start and what is saved of the whole page; then, when the page scrolls, the switch that gives the wheel, the
+pinch and the fingers to the windows or to the page ( in each window, when they are in a text ).
 
 - **In a scene**, a drag turns ( in 2D: moves ); with Shift or the right button, it moves; a double click shows the whole. With the switch on, the wheel moves, a pinch or Ctrl + wheel gets closer.
 - **In a chart**, a drag sideways zooms, a double click shows the whole. With the switch on, a pinch or Ctrl + wheel zooms, the wheel moves.

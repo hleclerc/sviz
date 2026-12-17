@@ -43,7 +43,7 @@ export const open = w => {
   // w.view, w.clock       the page ( element, write, numbers, redraw ), the instants
   return {
     item(i) { },           // once per item, before its data: i.kind, i.name, i.options
-    picture({ scale }) { },      // optional: a canvas; PNG, GIF and WebM are then offered. Also svg(), csv(), settled(), twin(), close(): see `core.js`
+    picture({ scale }) { },      // optional: a canvas; PNG, GIF and WebM are then offered. Also svg(), csv(), settled(), twin(), close(): see `core/1_page.js`
     draw(instant) { },     // after anything that changed, at most once per frame; i.state(instant) gives { set, added } or null. An instant is a list, one number per axis
   };
 };
@@ -52,5 +52,5 @@ export const start = (view, settings) => { };      // optional: called when a pr
 
 Large arrays go through `view.array( a )`, `{ a, type, shape }`, or `view.numbers( column )` for the numbers alone: both give `null` until they are there, and then have everything drawn again.
 
-Colours are the variables `--sviz-…` of the page ( `core.js` gives the default ones, for a light and a dark page ); `view.theme` is `light` or `dark`, and all is drawn again when it changes. An item's
+Colours are the variables `--sviz-…` of the page ( `core` gives the default ones, for a light and a dark page ); `view.theme` is `light` or `dark`, and all is drawn again when it changes. An item's
 colour may be `light-dark( #a33, #f88 )`.

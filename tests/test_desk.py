@@ -14,12 +14,12 @@ import sviz
 PLACES = "Object.fromEntries( [ ...document.querySelectorAll( '.sviz-window' ) ].filter( w => w.style.display !== 'none' ).map( w => [ w.querySelector( '.sviz-title' ).textContent, ( r => [ r.x, r.y, r.width, r.height ] )( w.getBoundingClientRect() ) ] ) )"
 BOX    = "( r => [ r.x, r.y, r.width, r.height ] )( document.querySelector( '%s' ).getBoundingClientRect() )"
 TOOL   = "( ( k, t ) => { const w = document.querySelectorAll( '.sviz-window' )[ k ]; if ( !w.querySelector( '.sviz-panel' ) ) w.querySelector( '.sviz-title' ).click(); w.querySelector( `[data-tool=${ t }]` ).click(); } )"
-LIST   = "( () => { const all = document.querySelector( '.sviz-all' ); if ( !document.querySelector( '.sviz-foot .sviz-panel' ) ) all.click(); return document.querySelector( '.sviz-foot .sviz-panel' ); } )()"
+LIST   = "( () => { const all = document.querySelector( '.sviz-all' ); if ( !document.querySelector( '.sviz-top .sviz-panel' ) ) all.click(); return document.querySelector( '.sviz-top .sviz-panel' ); } )()"
 AWAY   = f"[ ...{ LIST }.querySelectorAll( 'label' ) ].filter( l => l.querySelector( '[type=checkbox]' ) && !l.querySelector( 'input' ).checked ).map( l => l.textContent )"
 FIRST  = f"[ ...{ LIST }.querySelectorAll( 'button' ) ].find( b => b.textContent === 'layout of the start' ).click()"
 SHOWN  = "[ ...document.querySelectorAll( '.sviz-scene' ) ].every( e => e.dataset.settled === 'true' ) && document.querySelectorAll( '.sviz-scene' ).length === %d && document.querySelectorAll( '.sviz-plot svg path' ).length >= %d"
 SAVED  = """( async ( k, kind, o ) => { const pin = JSON.parse( document.getElementById( 'sviz' ).textContent ), url = f => new URL( 'modules/' + pin.modules[ f ].file, document.baseURI ).href, { made } = await import( url( 'export' ) ), all = [ ...window.svizView.frames.values() ];
-    const b = await made( k === 'page' ? window.svizView.foot : all[ k ], kind, { scale: 1, axis: 0, say() { }, ...o } ), a = new Uint8Array( await b.arrayBuffer() ); let t = ''; for ( let i = 0; i < a.length; i += 8192 ) t += String.fromCharCode( ...a.subarray( i, i + 8192 ) ); return btoa( t ); } )"""
+    const b = await made( k === 'page' ? window.svizView.band : all[ k ], kind, { scale: 1, axis: 0, say() { }, ...o } ), a = new Uint8Array( await b.arrayBuffer() ); let t = ''; for ( let i = 0; i < a.length; i += 8192 ) t += String.fromCharCode( ...a.subarray( i, i + 8192 ) ); return btoa( t ); } )"""
 
 
 def four( path, **options ):
@@ -125,16 +125,35 @@ def test_in_a_text( tmp_path, browser, serve ):
     ( tmp_path / "index.html" ).write_text( f"<meta charset=utf-8><body><p>text</p>{ c.place() }{ s.place() }<p>more</p>{ view.head() }" ); view.close(); p = ready( browser, serve( tmp_path ), 1, width = 900, height = 700 )
     title = browser.js( "( r => [ r.x, r.y ] )( document.querySelectorAll( '.sviz-title' )[ 1 ].getBoundingClientRect() )" ); browser.drag( title[ 0 ] + 8, title[ 1 ] + 8, title[ 0 ] + 10, title[ 1 ] - 200 ); time.sleep( .3 ); assert browser.js( PLACES ) == p
     browser.js( "document.querySelectorAll( '.sviz-title' )[ 1 ].click()" ); time.sleep( .2 ); panel = "document.querySelector( '.sviz-panel' )"
-    assert browser.js( panel + ".querySelectorAll( '.sviz-tool' ).length" ) == 1 and browser.js( panel + ".clientHeight" ) > 250                # past a low window, not cut by it
+    assert browser.js( panel + ".querySelectorAll( '.sviz-tool' ).length" ) == 2 and browser.js( panel + ".clientHeight" ) > 250                # past a low window, not cut by it
     assert browser.js( f"( r => r.bottom <= innerHeight )( { panel }.getBoundingClientRect() )" ) and browser.said() == []
 
 
 def test_icons_and_panel( tmp_path, browser, serve ):
     four( tmp_path ); p = ready( browser, serve( tmp_path ) ); seen = "[ ...document.querySelectorAll( '.sviz-window' ) ].map( w => [ ...w.querySelectorAll( '.sviz-icon' ) ].map( b => getComputedStyle( b ).display === 'none' ? 0 : +getComputedStyle( b ).opacity ).join( '' ) )"
-    browser.move( 600, 795 ); time.sleep( .4 ); assert browser.js( seen ) == [ "0" ] * 4 and browser.js( "+getComputedStyle( document.querySelector( '.sviz-foot .sviz-nav' ) ).opacity" ) == 1                                        # only the titles
+    browser.move( 600, 795 ); time.sleep( .4 ); assert browser.js( seen ) == [ "0" ] * 4 and browser.js( "+getComputedStyle( document.querySelector( '.sviz-top .sviz-nav' ) ).opacity" ) == 1                                        # only the titles
     browser.move( p[ "A" ][ 0 ] + 200, p[ "A" ][ 1 ] + 200 ); time.sleep( .4 ); assert browser.js( seen ) [ 1: ] == [ "0" ] * 3
     browser.js( TOOL + "( 0, 'large' )" ); time.sleep( .3 ); assert browser.js( PLACES )[ "A" ][ 2 ] == 1184
     browser.js( "window.dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Escape' } ) )" ); time.sleep( .3 ); assert browser.js( PLACES )[ "A" ] == p[ "A" ]
+
+
+def test_the_band_is_at_the_top( tmp_path, browser, serve ):
+    four( tmp_path ); url = serve( tmp_path ); p = ready( browser, url ); band = browser.js( BOX % ".sviz-top" ); switch = "getComputedStyle( document.querySelector( '.sviz-nav' ) ).display"
+    assert band[ 1 ] + band[ 3 ] <= p[ "A" ][ 1 ] and browser.js( switch ) == "none"                                            # all is seen: the wheel has nothing else to do
+    p = ready( browser, url, width = 500, height = 450 ); browser.js( "scrollTo( 0, 200 )" ); time.sleep( .2 )
+    assert browser.js( BOX % ".sviz-top" )[ 1 ] == 8 and browser.js( switch ) != "none" and browser.said() == []                # it stays there while the page scrolls
+    with sviz.View( tmp_path / "still.view" ) as view:
+        for name in "AB": view.scene( name ).cloud( "b", field = "z" ).set( [ [ 0, 0, 0 ], [ 1, 1, 1 ] ], radius = .4, fields = { "z": [ 0, 1 ] } )
+    browser.open( url + "still.view/index.html", width = 900, height = 500 ); browser.until( SHOWN % ( 2, 0 ) ); icons = browser.js( BOX % ".sviz-common" )      # no instants: over the windows, and no line for them
+    assert min( r[ 1 ] for r in browser.js( PLACES ).values() ) == 8 and icons[ 1 ] < 20 and browser.js( "[ ...document.querySelectorAll( '.sviz-window' ) ].map( w => w.classList.contains( 'corner' ) ).join()" ) == "false,true"
+
+
+def test_saving_has_its_own_window( tmp_path, browser, serve ):
+    four( tmp_path ); ready( browser, serve( tmp_path ) ); kinds = "[ ...document.querySelectorAll( '.sviz-panel button' ) ].map( b => b.textContent ).filter( t => /^(PNG|SVG|CSV|GIF|WebM)$/.test( t ) ).join()"
+    browser.js( "document.querySelector( '.sviz-title' ).click()" ); time.sleep( .2 ); assert browser.js( kinds ) == ""
+    browser.js( TOOL + "( 0, 'save' )" ); time.sleep( .2 ); assert browser.js( kinds ) == "PNG,GIF,WebM"
+    browser.drag( 900, 600, 901, 600 ); time.sleep( .2 ); assert browser.js( kinds ) == ""                                     # a click elsewhere closes it
+    browser.js( f"{ LIST }.querySelector( '[data-tool=save]' ).click()" ); time.sleep( .2 ); assert browser.js( kinds ) == "PNG,GIF,WebM" and browser.said() == []
 
 
 def test_scales_move_and_choose( tmp_path, browser, serve ):
