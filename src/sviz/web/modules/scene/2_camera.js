@@ -8,6 +8,7 @@ const OPENING = Math.PI / 4, MARGIN = .04, LINES = 8;
 class Camera {
   constructor(flat, start = {}) {
     Object.assign(this, { flat, start, target: [0, 0, 0], far: 3, turn: [0, 0, 0, 1], parallel: flat || !!start.parallel, box: null, touched: false, stale: true, pivot: 3, lines: [], size: [1, 1] });
+    this.room = 0;                                                          // pixels kept around the box, for its axes
     this.aim = () => null;                                                  // the point of the scene under a pixel, or null: given by the window
   }
 
@@ -28,7 +29,7 @@ class Camera {
       side = unit(side); this.turn = turnTo(side, cross(back, side), back);
     } else this.turn = turnAfter(turnAround([0, 1, 0], .6), turnAround([1, 0, 0], -.35));
     const wide = this.size[0] / Math.max(this.size[1], 1), axes = [this.right, this.up, this.front], seen = box.corners.map(p => axes.map(a => dot(a, p)));
-    const mid = [0, 1, 2].map(k => (Math.min(...seen.map(q => q[k])) + Math.max(...seen.map(q => q[k]))) / 2), t = Math.tan(OPENING / 2) * (1 - MARGIN);
+    const mid = [0, 1, 2].map(k => (Math.min(...seen.map(q => q[k])) + Math.max(...seen.map(q => q[k]))) / 2), t = Math.tan(OPENING / 2) * (1 - Math.max(MARGIN, Math.min(.4, 2 * this.room / Math.min(...this.size))));
     this.target = plus(plus(plus([0, 0, 0], axes[0], mid[0]), axes[1], mid[1]), axes[2], mid[2]);
     this.far = Math.max(1e-6 * box.radius, ...seen.map(q => {
       const x = Math.abs(q[0] - mid[0]), y = Math.abs(q[1] - mid[1]), z = this.flat || this.parallel ? 0 : mid[2] - q[2];

@@ -1,7 +1,7 @@
 // sviz, the charts: curves, measures and maps of values over two axes.
 //
 //   1. words      the texts, the style
-//   2. numbers    texts, graduations
+//   2. texts      what there is room for ( the numbers and their graduations are in `numbers.js` )
 //   3. Samples    the columns of one state of a curve, and what is drawn of them
 //   4. Grid       the values of one state of a map, and its cells
 //   5. colours    what is drawn of a map

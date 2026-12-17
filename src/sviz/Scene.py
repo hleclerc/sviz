@@ -32,12 +32,13 @@ class Scene( Window ):
     by_depth 3D: the points are coloured by how far they are, warm in front and cool behind, which is how a lone cloud is read
     smooth   between two instants played one after the other, the points go from one place to the next ( when there are as many )
     background   a color of CSS
+    axes     graduated axes: along the box of the scene in 3D, along the borders of the window in 2D. True, or their names
     height   in pixels; else what the page gives
     """
     kind = "scene"
 
     def __init__( self, view, title = "", *, items = (), camera = None, cut = None, octant = "+++", show = "spheres", source = None, top = None,
-                  rims = False, opacity = 1.0, by_depth = False, entire = False, occlusion = False, smooth = False, background = None, height = None, **of_window ):
+                  rims = False, opacity = 1.0, by_depth = False, entire = False, occlusion = False, smooth = False, axes = False, background = None, height = None, **of_window ):
         if show not in SHOWN or source not in ( None, *SOURCES ):
             raise ValueError( f"show: one of { SHOWN }; source: one of { SOURCES }" )
         if len( octant ) != 3 or set( octant ) - set( "+-" ):
@@ -52,7 +53,7 @@ class Scene( Window ):
         super().__init__( view, title, items = [ i.id for i in items ] or None, camera = camera,
             cut = cut if cut is None or isinstance( cut, bool ) else [ float( c ) for c in cut ], octant = None if octant == "+++" else octant, uncut = cut is False and isinstance( camera, int ),
             show = None if show == "spheres" else show, source = source, top = None if top is None else float( top ), smooth = smooth,
-            rims = rims, opacity = None if opacity == 1 else float( opacity ), by_depth = by_depth, entire = entire, occlusion = occlusion, background = background, height = height, **of_window )
+            rims = rims, opacity = None if opacity == 1 else float( opacity ), by_depth = by_depth, entire = entire, occlusion = occlusion, axes = axes if isinstance( axes, bool ) else [ str( a ) for a in axes ], background = background, height = height, **of_window )
 
     def show( self, item ):
         """an item of another scene of the view, seen here too from now on"""

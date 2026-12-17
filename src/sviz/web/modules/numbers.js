@@ -1,4 +1,4 @@
-// ── 2. numbers ───────────────────────────────────────────────────────────────
+// Numbers as an axis says them: their texts, the graduations, the room they take.
 
 const text = (v, p = 5) => { const a = Math.abs(v); return v === 0 ? "0" : a >= 1e7 || a < 1e-4 ? (+v.toPrecision(p)).toExponential() : String(+v.toPrecision(p)); };
 
@@ -26,9 +26,3 @@ function decades(a, b, n) {                  // a and b are exponents
 
 const inked = document.createElement("canvas").getContext("2d");
 const wide = (t, font = "12px -apple-system, system-ui, sans-serif") => { inked.font = font; return inked.measureText(t).width; };
-function within(t, width) {                  // the beginning of a text, as much as there is room for
-  if (wide(t) <= width) return t;
-  while (t && wide(t + "…") > width) t = t.slice(0, -1);
-  return t + "…";
-}
-const plain = t => (t || "").replace(/\\\(|\\\)|\$\$/g, "").trim();      // a text without its marks of formulas

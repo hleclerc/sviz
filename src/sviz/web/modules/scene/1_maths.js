@@ -8,16 +8,17 @@
 //   5_shapes    clouds, edges, faces, cells: from the arrays of a state to what is drawn
 //   6_pictures  images and volumes; the scales of colour
 //   7_light     what the light that comes from everywhere reaches
+//   8_axes      the graduated axes
 //   8_paint     one picture of a scene
 //   9_window    open: the canvas, the gestures, the tools
 
 const WORDS = {
   en: { whole: "whole", cut: "cut", settings: "settings", spheres: "balls", onCut: "on the cut", sum: "sum", through: "through", cloud: "cloud", volume: "volume", difference: "difference", colour: "colour", own: "own colours", depth: "depth",
     size: "size of the points", opacity: "opacity of the faces", hidden: "hidden edges", ghost: "pale", removed: "removed", all: "all seen", none: "no edge", relief: "relief", contact: "contact shadows", occlusion: "ambient occlusion", entire: "whole elements", flat: "no perspective",
-    scale: "colour scale", here: "this instant", ever: "all", typed: "typed", top: "top of the sums", lines: "level lines", rims: "outlines", box: "edges of the box", axes: "axes", display: "display", colours: "colours", map: "colour map", auto: "automatic", shown: "shown", from: "of", old: "This browser has no WebGL 2.", at: "at" },
+    scale: "colour scale", here: "this instant", ever: "all", typed: "typed", top: "top of the sums", lines: "level lines", rims: "outlines", box: "edges of the box", axes: "axes", graduated: "graduated axes", display: "display", colours: "colours", map: "colour map", auto: "automatic", shown: "shown", from: "of", old: "This browser has no WebGL 2.", at: "at" },
   fr: { whole: "tout voir", cut: "coupe", settings: "réglages", spheres: "boules", onCut: "sur la coupe", sum: "somme", through: "à travers", cloud: "nuage", volume: "volume", difference: "différence", colour: "couleur", own: "couleurs propres", depth: "profondeur",
     size: "taille des points", opacity: "opacité des faces", hidden: "arêtes cachées", ghost: "pâles", removed: "enlevées", all: "toutes vues", none: "aucune arête", relief: "relief", contact: "ombres de contact", occlusion: "occlusion ambiante", entire: "éléments entiers", flat: "sans perspective",
-    scale: "échelle des couleurs", here: "cet instant", ever: "tous", typed: "à la main", top: "haut des sommes", lines: "lignes de niveau", rims: "contours", box: "arêtes de la boîte", axes: "axes", display: "affichage", colours: "couleurs", map: "palette", auto: "automatique", shown: "vu", from: "de", old: "Ce navigateur n'a pas WebGL 2.", at: "à" },
+    scale: "échelle des couleurs", here: "cet instant", ever: "tous", typed: "à la main", top: "haut des sommes", lines: "lignes de niveau", rims: "contours", box: "arêtes de la boîte", axes: "axes", graduated: "axes gradués", display: "affichage", colours: "couleurs", map: "palette", auto: "automatique", shown: "vu", from: "de", old: "Ce navigateur n'a pas WebGL 2.", at: "à" },
 };
 
 // ── 1. maths ─────────────────────────────────────────────────────────────────

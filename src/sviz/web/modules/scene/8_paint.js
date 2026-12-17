@@ -46,6 +46,8 @@ function paint(s, w, h) {
     return { uPaint: (own ? 1 : 0) + (value ? 2 : 0), uCol: thing.colour, uRamp: card.ramp(s.ramp), uRange: s.range || [0, 1] };
   };
 
+  if (s.axes && s.axes.grid.length) (s.grid ??= new GridLines()).draw(s.axes, all, s);
+
   // images: in the plane, under all the rest
   if (flat) { gl.disable(gl.DEPTH_TEST); gl.depthMask(false); }
   for (const t of of("image")) {

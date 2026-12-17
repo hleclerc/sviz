@@ -34,7 +34,7 @@ back what it made.
 | `chart.line( name )` | samples joined by a line; their errors are a band |
 | `chart.points( name )` | samples one by one; their errors are bars |
 | `chart.heatmap( name, map, log, between, numbers )` | values over the two axes, as colours; under the curves |
-| `view.scene( title, cut, camera, show, … )` | a window in 2D or in 3D: what is put in it says which |
+| `view.scene( title, cut, camera, show, axes, … )` | a window in 2D or in 3D: what is put in it says which |
 | `scene.cloud( name, color, field, density )` | points, discs, ellipses or balls |
 | `scene.image( name, corners, map, between )` | values on a grid of the plane, or of a slice of the space; a photograph |
 | `scene.edges( name )`, `scene.faces( name )` | segments, polygons |
@@ -69,6 +69,8 @@ counts.add( histogram, 0, edges )                                               
 
 **Seeing inside.** `cut = True` takes a corner away; `entire = True` takes whole balls and cells, instead of going through them; `occlusion = True` lights the scene from everywhere, so that
 hollows are dark. All three are in the panel too, and need nothing but the page.
+
+**Graduated axes.** `axes = True`, or their names, `axes = ( "x ( mm )", "t ( s )", "energy" )`: a grid behind the scene and graduations along the outline of its box; in 2D, along the borders of the window.
 
 **Pictures by Blender.** In the panel of a scene in 3D, when the page is served by this machine: the same view, with the light computed ( Cycles ). errand starts Blender, once you authorized it, here or on another
 machine. By hand: `python -m sviz blender --port 8123`, then `?blender=http://127.0.0.1:8123` at the end of the address. Images and volumes are not in these pictures yet.

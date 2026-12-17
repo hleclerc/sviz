@@ -57,12 +57,12 @@ class Modules( dict ):
 
 
 WEB     = Path( __file__ ).resolve().parent / "web"
-COLOURS = WEB / "modules/colours.js"          # in each module that draws values as colours
+COLOURS, NUMBERS = WEB / "modules/colours.js", WEB / "modules/numbers.js"          # in each module that draws values as colours, graduated axes
 modules = Modules()
 modules.add( "core" , WEB / "modules/core"    )
 modules.add( "math" , WEB / "modules/math.js" )
 modules.add( "desk" , WEB / "modules/desk" )
 modules.add( "export", WEB / "modules/export.js" )
-modules.add( "chart", [ COLOURS, WEB / "modules/chart" ], kinds = [ "chart" ] )
+modules.add( "chart", [ COLOURS, NUMBERS, WEB / "modules/chart" ], kinds = [ "chart" ] )
 modules.add( "blender", WEB / "modules/blender.js" )
-modules.add( "scene", [ COLOURS, WEB / "modules/scene" ], kinds = [ "scene" ], brings = [ "blender" ] )
+modules.add( "scene", [ COLOURS, NUMBERS, WEB / "modules/scene" ], kinds = [ "scene" ], brings = [ "blender" ] )

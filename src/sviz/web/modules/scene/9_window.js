@@ -30,7 +30,7 @@ export function open(w) {
   canvas.tabIndex = 0; canvas.setAttribute("role", "img"); canvas.setAttribute("aria-label", w.name || "scene"); canvas.title = "";
 
   const s = {
-    options, things: [], look: { size: 1, dot: 3, least: 1.25, opacity: options.opacity ?? 1, hidden: "ghost", relief: true, contact: true, occlusion: !!options.occlusion, byDepth: !!options.by_depth, show: options.show || "spheres", map: "", source: options.source || null, top: 0, lines: true, rims: !!options.rims, box: true },
+    options, things: [], look: { size: 1, dot: 3, least: 1.25, opacity: options.opacity ?? 1, hidden: "ghost", relief: true, contact: true, occlusion: !!options.occlusion, byDepth: !!options.by_depth, show: options.show || "spheres", map: "", source: options.source || null, top: 0, lines: true, rims: !!options.rims, box: true, axes: !!options.axes },
     field: null, scale: "here", typed: [0, 1], range: null, ramp: "onDark", top: {}, phase: 0, settled: false, background: [0, 0, 0, 1], dark: true, ratio: 1,
     get camera() { return rig.camera; }, cut, get box() { return rig.box; }, get flat() { return rig.dims < 3; },
     maps: new Map(), mapOf: t => s.maps.get(t.item.id) || t.item.options.map || "grey",
@@ -41,7 +41,7 @@ export function open(w) {
   const everOf = (item, field) => joinRanges(item.states.flatMap(x => partsOf(x).map(p => field ? p.range && p.range[field] : p.range)));
 
   let last = null, size = "", onScreen = true, chosen = false, fields = [], counted = "", cost = null, fine = 0, held = null, shownPaths = null;
-  scenes.add(s); rig.scenes.add({ paint: () => paintNow(), boxes, things });
+  scenes.add(s); rig.scenes.add({ paint: () => paintNow(), boxes, things, axes: () => s.look.axes });
   rig.refresh = () => { if (rig.waiting) return; rig.waiting = true; requestAnimationFrame(() => { rig.waiting = false; for (const o of rig.scenes) o.paint(); }); };
 
   // ── what there is: dimensions, box, fields, from what the journal says of every state, without any of their arrays
@@ -71,7 +71,7 @@ export function open(w) {
     if (!rig.camera) rig.camera = new Camera(dims < 3, rig.start);
     if (b.key !== rig.key || !rig.camera.box) { rig.key = b.key; if (!rig.camera.touched) whole(); }
   }
-  function whole() { if (rig.camera && !rig.box.empty) { rig.camera.size = [canvas.clientWidth || 1, canvas.clientHeight || 1]; rig.camera.fit(rig.box); } }
+  function whole() { if (rig.camera && !rig.box.empty) { rig.camera.size = [canvas.clientWidth || 1, canvas.clientHeight || 1]; rig.camera.room = [...rig.scenes].some(o => o.axes()) ? ROOMY : 0; rig.camera.fit(rig.box); } }
 
   // ── what is seen now
   const make = (item, state) => {
@@ -107,14 +107,17 @@ export function open(w) {
   }
   // the picture, `W` × `H` pixels of the card, put on `to` with the edges of the box
   function render(W, H, to) {
-    const { width, height } = to.canvas; card.room(W, H); const { all, sums } = paint(s, W, H), k = width / canvas.clientWidth;
+    const { width, height } = to.canvas; card.room(W, H); s.axes = s.look.axes ? axesOf(rig.camera, rig.box, named(), canvas.clientWidth, canvas.clientHeight) : null; const { all, sums } = paint(s, W, H), k = width / canvas.clientWidth;
     to.imageSmoothingEnabled = W !== width; to.drawImage(card.canvas, 0, card.canvas.height - H, W, H, 0, 0, width, height);
     if (!s.flat && sums && s.look.box) {
       const [seenEdges, hiddenEdges] = boxPaths(rig.camera, all, rig.box, cut, width, height); to.strokeStyle = s.dark ? "#aaa" : "#555"; to.lineWidth = k;
       to.globalAlpha = .9; to.setLineDash([]); to.stroke(new Path2D(seenEdges)); to.globalAlpha = .45; to.setLineDash([4 * k, 4 * k]); to.stroke(new Path2D(hiddenEdges)); to.globalAlpha = 1; to.setLineDash([]);
     }
+    if (s.axes) writeAxes(to, s.axes, k, s.dark, s.background);
     return sums;
   }
+  // the names of the three directions seen: those given, else x, y, z, which say nothing in the plane
+  const named = () => rig.axes.map(a => a < 0 ? "" : Array.isArray(options.axes) ? options.axes[a] || "" : s.flat ? "" : rig.dims > 3 ? "x" + a : "xyz"[a]);
   function paintNow(scale = fine ? coarse() : 1) {
     if (!onScreen || !canvas.clientWidth || !card || !rig.camera) { last = null; return; }
     const full = [canvas.clientWidth, canvas.clientHeight].map(v => Math.max(1, Math.round(v * devicePixelRatio))), [W, H] = full.map(v => Math.max(1, Math.round(v * scale)));
@@ -306,6 +309,7 @@ export function open(w) {
       if (has(t => t.item.kind === "cloud")) check(words.depth, look.byDepth, v => { look.byDepth = v; });
       check(words.relief, look.relief, v => { look.relief = v; }); check(words.occlusion, look.occlusion, v => { look.occlusion = v; kit.again(); }); if (!look.occlusion) check(words.contact, look.contact, v => { look.contact = v; }); check(words.flat, rig.camera.parallel, v => { rig.camera.parallel = v; });
     }
+    check(words.graduated, look.axes, v => { look.axes = v; if (!rig.camera.touched) whole(); });
     if (sums) { if (has(t => t.item.options.density !== undefined)) check(words.rims, look.rims, v => { look.rims = v; }); if (has(t => t.item.kind === "volume")) check(words.lines, look.lines, v => { look.lines = v; }); if (!s.flat) check(words.box, look.box, v => { look.box = v; }); }
   });
   const extentAlong = k => { let lo = Infinity, hi = -Infinity; for (const o of rig.scenes) for (const { item } of o.things) for (const x of item.states) for (const p of partsOf(x)) if (p.box && p.box[0][k] !== undefined) { lo = Math.min(lo, p.box[0][k]); hi = Math.max(hi, p.box[1][k]); } return lo < hi ? [lo, hi] : [-1, 1]; };
@@ -319,9 +323,9 @@ export function open(w) {
       things.push({ item, grid, css, hidden: !!item.options.hidden, shown: null }); w.panel.fill();
     },
     draw, picture, settled: () => s.settled, solids: cameraOnly => solidsOf(s, cameraOnly),
-    twin() { const { camera: c } = rig, { camera, items, uncut, ...more } = w.options; return { ...more, opacity: s.look.opacity, occlusion: s.look.occlusion, entire: cut.entire, by_depth: s.look.byDepth, rims: s.look.rims, camera: s.flat ? undefined : { toward: c.front, up: c.up, parallel: c.parallel }, cut: cut.on && (cut.moved ? cut.at.slice() : true), octant: cut.side.map(v => v > 0 ? "+" : "-").join(""), show: s.look.show, source: s.look.source, field: s.field || "" }; },
-    close() { scenes.delete(s); rig.scenes.delete(me); pop.toggle(false); },
+    twin() { const { camera: c } = rig, { camera, items, uncut, ...more } = w.options; return { ...more, axes: s.look.axes && (options.axes || true), opacity: s.look.opacity, occlusion: s.look.occlusion, entire: cut.entire, by_depth: s.look.byDepth, rims: s.look.rims, camera: s.flat ? undefined : { toward: c.front, up: c.up, parallel: c.parallel }, cut: cut.on && (cut.moved ? cut.at.slice() : true), octant: cut.side.map(v => v > 0 ? "+" : "-").join(""), show: s.look.show, source: s.look.source, field: s.field || "" }; },
+    close() { if (s.grid) s.grid.free(); scenes.delete(s); rig.scenes.delete(me); pop.toggle(false); },
   };
 }
 
-export const inside = { Box, Camera, half, toHalf, polygon, polyhedron };      // for the tests
+export const inside = { Box, Camera, axesOf, half, toHalf, polygon, polyhedron };      // for the tests
