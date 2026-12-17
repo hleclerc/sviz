@@ -12,7 +12,7 @@
 // A module of windows exports `open( w )`, with
 //   w.body, w.tools      the elements it fills: the window, the right of its title ( names of curves, scales of colours )
 //   w.panel              `w.panel.section( name, kit => … )`: what is set for this window
-//   w.nav                `w.nav.on()`: the wheel, the pinch and the fingers are for the window; else they are for the page, and `w.nav.pulse()` says it
+//   w.nav                `w.nav.takes(e)`: this wheel is for the window, always when it is a pinch; else it is for the page, and `w.nav.pulse()` says it; `w.nav.on()`: the fingers too
 //   w.options, w.settings, w.clock, w.view
 // and gives back { item( i ), draw( instant ) }. `item` is called once per item, before its data or with what it already has; `draw` after
 // anything that changed, at most once per frame. An item gives its data by `i.state( instant )`: { set, added }, or null when nothing is
@@ -26,10 +26,10 @@
 const WORDS = {
   en: { running: "running", quiet: "no news for", gone: "the server does not answer", again: "This page was written again.", reload: "Load it", play: "play", large: "the whole page",
     panel: "click: the settings of this window", back: "back to its size ( Esc )", exports: "save", size: "size", light: "light background", along: "film along", busy: "a moment…", close: "close", page: "all the windows, and what is saved of the whole page", windows: "windows", whole: "save the whole page", hidden: "not shown",
-    navOn: "the wheel, the pinch and the fingers move the scenes; a click gives them back to the page", navOff: "the wheel, the pinch and the fingers are for the page; a click gives them to the scenes" },
+    navOn: "the wheel and the fingers move the scenes; a click gives them back to the page", navOff: "the wheel and the fingers are for the page; a click gives them to the scenes ( a pinch always zooms )" },
   fr: { running: "en cours", quiet: "sans nouvelles depuis", gone: "le serveur ne répond plus", again: "Cette page a été réécrite.", reload: "La recharger", play: "dérouler", large: "toute la page",
     panel: "clic : les réglages de cette fenêtre", back: "reprendre sa taille ( Échap )", exports: "enregistrer", size: "taille", light: "fond clair", along: "film selon", busy: "un instant…", close: "fermer", page: "toutes les fenêtres, et ce qu'on enregistre de la page entière", windows: "fenêtres", whole: "enregistrer la page entière", hidden: "non affichées",
-    navOn: "la molette, le pincement et les doigts bougent les scènes ; un clic les rend à la page", navOff: "la molette, le pincement et les doigts sont pour la page ; un clic les donne aux scènes" },
+    navOn: "la molette et les doigts bougent les scènes ; un clic les rend à la page", navOff: "la molette et les doigts sont pour la page ; un clic les donne aux scènes ( le pincement agrandit toujours )" },
 };
 
 const CSS = `

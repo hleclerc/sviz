@@ -111,7 +111,7 @@ export function open(w) {
   });
   root.addEventListener("dblclick", whole);
   root.addEventListener("wheel", e => {
-    if (!at) return; if (!w.nav.on()) return w.nav.pulse();
+    if (!at) return; if (!w.nav.takes(e)) return w.nav.pulse();
     const { x0, x1, y0, y1, maps } = at.e, [px, py] = where(e), closer = (a, b, c, k) => [c - (c - a) * k, c + (b - c) * k];
     if (e.ctrlKey || e.metaKey) { const k = Math.exp(e.deltaY * .01); zoom = [closer(x0, x1, at.fx(px), k), maps.length ? closer(y0, y1, at.fy(py), k) : zoom[1]]; }
     else if (zoom[0] || zoom[1]) {           // ( when all of it is there, the wheel is for the page )

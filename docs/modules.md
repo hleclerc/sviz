@@ -39,7 +39,7 @@ Region( view, "Cells of a region", radius = 3 )
 export const open = w => {
   // w.body, w.tools       the elements to fill: the window, the right of its title
   // w.panel               w.panel.section( "display", kit => { kit.check( "axes", on, v => … ); … } ): check, range, select, choice, button, text
-  // w.nav                 w.nav.on(): the wheel is for the window; else leave it to the page, and w.nav.pulse() shows the switch
+  // w.nav                 w.nav.takes( e ): this wheel is for the window ( always, if it is a pinch ); else leave it to the page, and w.nav.pulse() shows the switch
   // w.options             what Python gave; w.settings: those of the profile
   // w.view, w.clock       the page ( element, write, numbers, redraw ), the instants
   return {

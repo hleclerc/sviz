@@ -233,7 +233,7 @@ export function open(w) {
   canvas.addEventListener("dblclick", () => { whole(); rig.refresh(); });
   let aimed = { x: 1e9, y: 1e9, time: -1e9, depth: 1 };
   canvas.addEventListener("wheel", e => {
-    if (!nav.on()) return nav.pulse(); if (!rig.camera) return;
+    if (!nav.takes(e)) return nav.pulse(); if (!rig.camera) return;
     e.preventDefault(); const [x, y] = at(e);
     if (Math.hypot(x - aimed.x, y - aimed.y) > 8 || e.timeStamp - aimed.time > 250) aimed.depth = rig.camera.depthAt(x, y); Object.assign(aimed, { x, y, time: e.timeStamp });
     if (e.ctrlKey || e.metaKey) aimed.depth *= rig.camera.closer(Math.exp(e.deltaY * .01), x, y, aimed.depth); else rig.camera.move(-e.deltaX, -e.deltaY, aimed.depth);

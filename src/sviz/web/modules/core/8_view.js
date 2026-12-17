@@ -18,12 +18,13 @@ class View {
   panel(frame, title) { return new Panel(frame, title); }
   element(...args) { return element(...args); }
 
-  // Who has the wheel, the pinch and the fingers: the page, which scrolls, or the windows. One switch for the page, at its top; in each window when
+  // Who has the wheel and the fingers: the page, which scrolls, or the windows; a pinch ( for the browser, a wheel with Ctrl ) is always for the window under it. One switch for the page, at its top; in each window when
   // they are in a text; off at the start, unless the view is alone in its page. A window that fills the page has them anyway, and all of them
   // when there is nothing to scroll: no switch is shown then
   navigation(b, frame) {
     let rest = 0; if (!this.switches.includes(b)) { this.switches.push(b); this.navigate(this.navigates); }
-    return { on: () => this.navigates || frame.box.classList.contains("large") || !!this.band && this.band.still, pulse: () => { b.classList.add("pulse"); clearTimeout(rest); rest = setTimeout(() => b.classList.remove("pulse"), 700); } };
+    const on = () => this.navigates || frame.box.classList.contains("large") || !!this.band && this.band.still;
+    return { on, takes: wheel => on() || wheel.ctrlKey || wheel.metaKey, pulse: () => { b.classList.add("pulse"); clearTimeout(rest); rest = setTimeout(() => b.classList.remove("pulse"), 700); } };
   }
   navigate(on) {
     this.navigates = on; document.documentElement.dataset.svizNav = on;

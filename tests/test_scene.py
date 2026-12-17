@@ -175,7 +175,8 @@ def test_the_wheel_is_for_the_page_until_the_switch_is_on( tmp_path, browser, se
     browser.open( url ); inside = lambda code: browser.js( f"frames[ 0 ].eval( { json.dumps( code ) } )" )
     browser.until( "frames[ 0 ].document.querySelectorAll( '.sviz-nav' ).length === 1" ); time.sleep( .5 )
     inside( "document.querySelector( '.sviz-scene canvas' ).focus()" )                  # whether one clicked there or not
-    assert not inside( WHEEL + "( {} )" ) and not inside( WHEEL + "( { ctrlKey: true } )" ) and inside( NAV + "[ 0 ].classList.contains( 'pulse' )" )
+    assert inside( WHEEL + "( { ctrlKey: true } )" )                                     # a pinch is always for the scene
+    assert not inside( WHEEL + "( {} )" ) and inside( NAV + "[ 0 ].classList.contains( 'pulse' )" )
     inside( NAV + "[ 0 ].click()" )                                                     # one switch for the page
     assert inside( WHEEL + "( {} )" ) and inside( WHEEL + "( { ctrlKey: true } )" )
     inside( NAV + "[ 0 ].click()" ); assert not inside( WHEEL + "( {} )" )
